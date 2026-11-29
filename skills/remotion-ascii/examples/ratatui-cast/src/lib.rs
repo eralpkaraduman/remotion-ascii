@@ -29,6 +29,9 @@ impl Cast {
             let ansi = data.replace("\x1b[2J", "").replace("\x1b[H", "").replace('\r', "");
             frames.push((Duration::from_secs_f64(t), ansi.into_text()?));
         }
+        if frames.is_empty() {
+            return Err("cast has no output events".into());
+        }
         Ok(Self { width, height, frames })
     }
 
