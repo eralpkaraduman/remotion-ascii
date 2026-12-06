@@ -52,3 +52,12 @@ Found an issue with Remotion? [File an issue here](https://github.com/remotion-d
 ## License
 
 Note that for some entities a company license is needed. [Read the terms here](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md).
+
+## ASCII workflow
+
+This project uses the `remotion-ascii` skill in `.agents/skills/remotion-ascii/`. See its `SKILL.md`.
+
+```
+npm run ascii -- Cuma --preset square --loops 5
+asciinema play --loop out/Cuma-square.cast
+```
