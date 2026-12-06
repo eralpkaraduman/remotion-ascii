@@ -3,18 +3,19 @@ import { useLoader } from "@react-three/fiber";
 import { AbsoluteFill, Composition, random, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { Word } from "./Composition";
+import { Ascii } from "./ascii/Ascii";
 
 const WORDS = ["HAYIRLI", "CUMALAR", "ÇİÇEXLERİM"];
 const WORD_FRAMES = 40;
 const HEARTS = 8;
 const FLOWER_RADIUS = 2.4; // fits the height; shrinks on tall presets so it fits the width too
 
-// Size is a default; ascii.mjs overrides it per preset.
+// Size is a default; npm run ascii overrides it per preset.
 export const CumaComposition = () => (
-  <Composition id="Cuma" component={Cuma} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
+  <Composition id="Cuma" component={() => <Ascii><Cuma /></Ascii>} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
 );
 
-export const Cuma: React.FC = () => {
+const Cuma: React.FC = () => {
   const f = useCurrentFrame();
   const { durationInFrames, width, height } = useVideoConfig();
   const p = f / durationInFrames; // 0..1 over one loop; everything below repeats on it

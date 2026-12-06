@@ -4,7 +4,7 @@ import { AbsoluteFill, Composition, interpolate, random, Sequence, useCurrentFra
 const WORDS = ["REMOTION", "RENDERS", "TO", "ASCII"];
 const WORD_FRAMES = 30; // 1 s per word, enough to read
 
-// Size is a default; ascii.mjs overrides it per preset.
+// Size is a default; npm run ascii overrides it per preset.
 export const MyComposition = () => (
   <>
     <Composition id="MyComp" component={MyComponent} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
