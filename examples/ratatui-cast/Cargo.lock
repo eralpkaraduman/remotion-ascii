@@ -56,6 +56,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "asciicast-rs"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "717c683cc0ff4be527669f281dff8c079b25cad92efc2c2afa2b5cfcb1be9b46"
+dependencies = [
+ "memchr",
+ "rgb",
+ "serde",
+ "serde_json",
+ "simdutf8",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1015,8 +1029,8 @@ name = "ratatui-cast"
 version = "0.1.0"
 dependencies = [
  "ansi-to-tui",
+ "asciicast-rs",
  "ratatui",
- "serde_json",
 ]
 
 [[package]]
@@ -1141,6 +1155,12 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "rgb"
+version = "0.8.53"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 
 [[package]]
 name = "rustc_version"

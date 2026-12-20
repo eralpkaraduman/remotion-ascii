@@ -4,6 +4,7 @@
 //! so `ansi-to-tui` is enough. Casts recorded from real programs move the cursor around; for those,
 //! feed the events into a terminal emulator such as the `avt` crate instead.
 use ansi_to_tui::IntoText;
+use asciicast_rs::{Asciicast, V2};
 use ratatui::text::Text;
 use std::time::Duration;
 
@@ -16,16 +17,10 @@ pub struct Cast {
 
 impl Cast {
     pub fn parse(src: &str) -> Result<Self, Box<dyn std::error::Error>> {
-        let mut lines = src.lines();
-        let header: serde_json::Value = serde_json::from_str(lines.next().ok_or("empty cast")?)?;
-        let size = |k: &str| header[k].as_u64().map(|v| v as u16).ok_or(format!("header has no {k}"));
-        let (width, height) = (size("width")?, size("height")?);
+        let cast = Asciicast::<V2>::from_slice(src.as_bytes())?;
+        let (width, height) = (cast.header.width, cast.header.height);
         let mut frames = Vec::new();
-        for line in lines.filter(|l| !l.trim().is_empty()) {
-            let (t, kind, data): (f64, String, String) = serde_json::from_str(line)?;
-            if kind != "o" {
-                continue;
-            }
+        for (t, data) in cast.events.iter().filter_map(|e| Some((e.time, e.as_output()?))) {
             let ansi = data.replace("\x1b[2J", "").replace("\x1b[H", "").replace('\r', "");
             frames.push((Duration::from_secs_f64(t), ansi.into_text()?));
         }

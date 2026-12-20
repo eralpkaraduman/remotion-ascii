@@ -13,14 +13,6 @@ const GX = 3, GY = 4;
 const CONTRAST = 2; // >1 pushes cell regions apart, so edges pick sharper glyphs
 const FONT = (h: number) => `bold ${h * 0.85}px monospace`;
 
-// Mean value per region of a w x h box at (x0,y0).
-const vec = (get: (x: number, y: number) => number, x0: number, y0: number, w: number, h: number) => {
-  const v = new Array(GX * GY).fill(0);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) v[Math.floor((y * GY) / h) * GX + Math.floor((x * GX) / w)] += get(x0 + x, y0 + y);
-  return v.map((s) => s / ((w * h) / (GX * GY)));
-};
-
 // [glyph, ink coverage per region]. Measured once from Menlo at 32x64 px, each region scaled by its max over all
 // glyphs. Fixed numbers keep the output the same on every machine.
 const ATLAS: [string, number[]][] = [
@@ -60,6 +52,8 @@ const ATLAS: [string, number[]][] = [
   ["%", [0.495,0.186,0,0.912,0.853,0.385,0.406,0.684,0.945,0,0.086,0.185]],
   ["@", [0.029,0.42,0.154,0.879,0.712,1,0.792,0.644,1,0.644,0.675,0.65]],
 ];
+const GLYPHS = ATLAS.map(([g]) => g);
+const VECS = new Float64Array(ATLAS.flatMap(([, v]) => v));
 
 export const Ascii: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const frame = useCurrentFrame();
@@ -86,30 +80,42 @@ export const Ascii: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    const lum = (x: number, y: number) => { const i = (y * W + x) * 4; return (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255; };
+    // Plain loops over typed arrays: this runs for every cell of every frame, live in Studio.
+    const L = new Float64Array(W * H);
+    for (let i = 0, p = 0; i < L.length; i++, p += 4) L[i] = (0.2126 * px[p] + 0.7152 * px[p + 1] + 0.0722 * px[p + 2]) / 255;
+    const v = new Float64Array(GX * GY);
     let s = n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H";
     for (let r = 0; r < rows; r++) {
       let last = "";
       const y0 = Math.round(r * ch), h = Math.round((r + 1) * ch) - y0;
       for (let c = 0; c < cols; c++) {
         const x0 = Math.round(c * cw), w = Math.round((c + 1) * cw) - x0;
-        let v = vec(lum, x0, y0, w, h);
-        const m = Math.max(...v);
-        if (m > 0) v = v.map((a) => Math.pow(a / m, CONTRAST) * m);
-        let best = 0, bd = Infinity;
-        ATLAS.forEach(([, g], i) => { const d = g.reduce((acc, gk, k) => acc + (gk - v[k]) ** 2, 0); if (d < bd) { bd = d; best = i; } });
-        if (best === 0) { s += " "; continue; }
-        const rgb = [0, 0, 0]; let tl = 0;
-        for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-          const l = lum(x, y), i = (y * W + x) * 4; tl += l;
-          for (let k = 0; k < 3; k++) rgb[k] += px[i + k] * l;
+        // Mean brightness per region, and brightness-weighted color, in one pass over the cell.
+        v.fill(0);
+        let tl = 0, cr = 0, cg = 0, cb = 0;
+        for (let y = 0; y < h; y++) {
+          const ry = Math.floor((y * GY) / h) * GX, row = (y0 + y) * W + x0;
+          for (let x = 0; x < w; x++) {
+            const l = L[row + x], p = (row + x) * 4;
+            v[ry + Math.floor((x * GX) / w)] += l;
+            tl += l; cr += px[p] * l; cg += px[p + 1] * l; cb += px[p + 2] * l;
+          }
         }
-        const col = rgb.map((a) => Math.round(a / (tl || 1)));
-        const key = col.join(";");
-        if (key !== last) { s += `\x1b[38;2;${key}m`; last = key; }
-        s += ATLAS[best][0];
-        ctx.fillStyle = `rgb(${col.join(",")})`;
-        ctx.fillText(ATLAS[best][0], (c + 0.5) * cw, (r + 0.5) * ch);
+        let m = 0;
+        for (let k = 0; k < v.length; k++) { v[k] /= (w * h) / (GX * GY); if (v[k] > m) m = v[k]; }
+        if (m > 0) for (let k = 0; k < v.length; k++) v[k] = Math.pow(v[k] / m, CONTRAST) * m;
+        let best = 0, bd = Infinity;
+        for (let i = 0; i < GLYPHS.length; i++) {
+          let d = 0;
+          for (let k = 0, o = i * GX * GY; k < GX * GY; k++) d += (VECS[o + k] - v[k]) ** 2;
+          if (d < bd) { bd = d; best = i; }
+        }
+        if (best === 0) { s += " "; continue; }
+        const t = tl || 1, rgb = `${Math.round(cr / t)};${Math.round(cg / t)};${Math.round(cb / t)}`;
+        if (rgb !== last) { s += `\x1b[38;2;${rgb}m`; last = rgb; }
+        s += GLYPHS[best];
+        ctx.fillStyle = `rgb(${rgb.replaceAll(";", ",")})`;
+        ctx.fillText(GLYPHS[best], (c + 0.5) * cw, (r + 0.5) * ch);
       }
       s += "\x1b[0m" + (r < rows - 1 ? "\r\n" : "");
     }
