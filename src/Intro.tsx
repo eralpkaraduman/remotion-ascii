@@ -10,6 +10,7 @@ const HOLD = 12;
 export const IntroComposition = () => (
   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{
     ascii: true,
+    asciiColumns: 80,
   }} durationInFrames={SWEEP + HOLD} fps={30} width={640} height={384} />
 );
 
