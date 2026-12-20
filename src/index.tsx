@@ -63,8 +63,17 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
   const { width: W, height: H } = useVideoConfig();
   const [cols, rows] = useGrid();
   const draw = useRef<ReturnType<typeof createAsciiGl> | null>(null);
+  // Scenes like <ThreeCanvas> redraw on every display refresh, which repaints an unchanged frame. Skip a repaint
+  // of the same frame and React render that comes within 50 ms; a later one still paints (e.g. a texture loaded).
+  const frame = useCurrentFrame();
+  const version = useRef({ frame, renders: 0 });
+  version.current = { frame, renders: version.current.renders + 1 };
+  const painted = useRef({ key: "", t: 0 });
   // Stable identity: Remotion repaints whenever onPaint changes.
   const onPaint: HtmlInCanvasOnPaint = useCallback(({ canvas, elementImage }) => {
+    const key = `${version.current.frame}:${version.current.renders}`, now = performance.now();
+    if (key === painted.current.key && now - painted.current.t < 50) return;
+    painted.current = { key, t: now };
     const gl = canvas.getContext("webgl2", { antialias: false, depth: false });
     if (gl) {
       draw.current ??= createAsciiGl(gl, W, H, cols, rows);

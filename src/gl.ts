@@ -18,15 +18,19 @@ out vec4 o;
 void main() {
   ivec2 r = ivec2(gl_FragCoord.xy); // region index
   int cx = r.x / ${GX}, cy = r.y / ${GY}, rx = r.x - cx * ${GX}, ry = r.y - cy * ${GY};
-  int x0 = int(floor(float(cx) * cell.x + float(rx) * cell.x / ${GX}.0)), x1 = int(floor(float(cx) * cell.x + float(rx + 1) * cell.x / ${GX}.0));
-  int y0 = int(floor(float(cy) * cell.y + float(ry) * cell.y / ${GY}.0)), y1 = int(floor(float(cy) * cell.y + float(ry + 1) * cell.y / ${GY}.0));
-  vec4 s = vec4(0); float n = 0.0;
+  // Same bounds as convert(): cell edges rounded, region k starts at ceil(k * size / count).
+  int cx0 = int(round(float(cx) * cell.x)), cw = int(round(float(cx + 1) * cell.x)) - cx0;
+  int cy0 = int(round(float(cy) * cell.y)), ch = int(round(float(cy + 1) * cell.y)) - cy0;
+  int x0 = cx0 + (rx * cw + ${GX - 1}) / ${GX}, x1 = cx0 + ((rx + 1) * cw + ${GX - 1}) / ${GX};
+  int y0 = cy0 + (ry * ch + ${GY - 1}) / ${GY}, y1 = cy0 + ((ry + 1) * ch + ${GY - 1}) / ${GY};
+  vec4 s = vec4(0);
   for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
     vec3 c = texelFetch(src, ivec2(x, y), 0).rgb;
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    s += vec4(c * l, l); n += 1.0;
+    s += vec4(c * l, l);
   }
-  o = s / max(n, 1.0);
+  float n = float(cw * ch) / ${GX * GY}.0; // convert() divides by the mean region size
+  o = s / n;
 }`;
 
 const MATCH = `#version 300 es
@@ -132,7 +136,7 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
   };
 
   /** Draw the ASCII frame. upload() fills the bound TEXTURE_2D with the scene. */
-  return (upload: () => void) => {
+  const draw = (upload: () => void) => {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, src);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -142,4 +146,12 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
     pass(pMatch, cells.fb, cols, rows, regions.t);
     pass(pDraw, null, W, H, cells.t, glyphs);
   };
+  /** Glyph index per cell of the last frame, row-major. For tests. */
+  const cellGlyphs = () => {
+    const out = new Uint8Array(cols * rows * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cells.fb);
+    gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return out.filter((_, i) => i % 4 === 3);
+  };
+  return Object.assign(draw, { cellGlyphs });
 };

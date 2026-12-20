@@ -27,6 +27,10 @@ import { ascii, asciiSchema } from "remotion-ascii";
 
 Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. With your own schema, use `mySchema.extend(asciiSchema.shape)`. Write `defaultProps` inline so Studio can save changes to it.
 
+Keep compositions small for a fast preview. Capture cost grows with the pixel count, and the ASCII grid needs only 8x16 px per cell. For an 80x24 terminal intro, use 640x384.
+
+The Studio preview converts and draws on the GPU (WebGL2). Renders convert on the CPU, so the `.cast` output never depends on the GPU.
+
 Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. 
 
 Render from the project root:
