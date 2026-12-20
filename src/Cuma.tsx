@@ -3,7 +3,7 @@ import { useLoader } from "@react-three/fiber";
 import { AbsoluteFill, Composition, random, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { Word } from "./Composition";
-import { Ascii } from "./ascii/Ascii";
+import { Ascii } from "remotion-ascii";
 
 const WORDS = ["HAYIRLI", "CUMALAR", "ÇİÇEXLERİM"];
 const WORD_FRAMES = 40;

@@ -16,6 +16,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.547",
+    "remotion-ascii": "github:eralpkaraduman/remotion-ascii",
     "three": "^0.187.0"
   },
   "devDependencies": {
@@ -31,7 +32,7 @@
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
-    "ascii": "node ascii/render.mjs"
+    "ascii": "remotion-ascii"
   },
   "allowScripts": {
     "esbuild": false

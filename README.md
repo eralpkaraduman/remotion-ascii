@@ -55,7 +55,7 @@ Note that for some entities a company license is needed. [Read the terms here](h
 
 ## ASCII workflow
 
-This project uses the `remotion-ascii` skill in `.agents/skills/remotion-ascii/`. See its `SKILL.md`.
+This project uses the `remotion-ascii` package (github:eralpkaraduman/remotion-ascii). See its README.
 
 ```
 npm run ascii -- Cuma --preset square --loops 5
