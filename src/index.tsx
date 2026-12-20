@@ -41,8 +41,8 @@ const drawGlyphs = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCont
 
 // Preview only: convert() in a worker keeps the main thread free for Studio. One request per paint, answered in order.
 let worker: Worker | null = null;
-// Last preview glyphs. Redrawn while the worker runs, so the raw scene never shows on screen.
-let last: Pick<Converted, "glyph" | "rgb"> | null = null;
+// Last preview frame, drawn once. Copied back while the worker runs, so the raw scene never shows on screen.
+let last: OffscreenCanvas | null = null;
 const pending: ((r: Pick<Converted, "glyph" | "rgb">) => void)[] = [];
 const convertInWorker = (px: Uint8ClampedArray, W: number, H: number, cols: number, rows: number) => {
   if (!worker) {
@@ -87,9 +87,11 @@ const HtmlAscii: React.FC<Props> = ({ children }) => {
     ctx.drawElementImage(elementImage, 0, 0);
     const px = ctx.getImageData(0, 0, W, H).data;
     if (!recording) {
-      if (last?.glyph.length === cols * rows) drawGlyphs(ctx, last, W, H, cols, rows);
-      last = await convertInWorker(px, W, H, cols, rows);
-      return drawGlyphs(ctx, last, W, H, cols, rows);
+      if (last?.width === W && last.height === H) ctx.drawImage(last, 0, 0);
+      const out = await convertInWorker(px, W, H, cols, rows);
+      if (last?.width !== W || last.height !== H) last = new OffscreenCanvas(W, H);
+      drawGlyphs(last.getContext("2d")!, out, W, H, cols, rows);
+      return ctx.drawImage(last, 0, 0);
     }
     // CLI render: convert synchronously and record the .cast frame.
     const out = convert(px, W, H, cols, rows);
