@@ -1,6 +1,6 @@
 import { ThreeCanvas } from "@remotion/three";
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { AsciiComposition } from "remotion-ascii";
+import * as Ascii from "remotion-ascii";
 
 // CLI intro: a dim spinning sphere. A band of light sweeps diagonally across it and leaves it lit.
 // 1280x768 is 80x24 terminal cells (8x16 px each) at 2x.
@@ -8,7 +8,7 @@ const SWEEP = 24; // frames for the band to cross
 const HOLD = 12;
 
 export const IntroComposition = () => (
-  <AsciiComposition id="Intro" component={Intro} durationInFrames={SWEEP + HOLD} fps={30} width={1280} height={768} />
+  <Ascii.Composition id="Intro" component={Intro} defaultProps={{ ascii: true }} durationInFrames={SWEEP + HOLD} fps={30} width={1280} height={768} />
 );
 
 const Intro: React.FC = () => {

@@ -3,7 +3,7 @@ import { useLoader } from "@react-three/fiber";
 import { AbsoluteFill, random, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import { Word } from "./Composition";
-import { AsciiComposition } from "remotion-ascii";
+import * as Ascii from "remotion-ascii";
 
 const WORDS = ["HAYIRLI", "CUMALAR", "ÇİÇEXLERİM"];
 const WORD_FRAMES = 40;
@@ -12,7 +12,7 @@ const FLOWER_RADIUS = 2.4; // fits the height; shrinks on tall presets so it fit
 
 // Size is a default; npm run ascii overrides it per preset.
 export const CumaComposition = () => (
-  <AsciiComposition id="Cuma" component={Cuma} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
+  <Ascii.Composition id="Cuma" component={Cuma} defaultProps={{ ascii: true }} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
 );
 
 const Cuma: React.FC = () => {
