@@ -9,12 +9,14 @@
 // Chrome: the scene is captured with HTML-in-canvas, so any HTML works. Other browsers (preview only): the scene's
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { z } from "zod";
 
 import { convert, Converted, GLYPHS } from "./convert.js";
+import { createAsciiGl } from "./gl.js";
+
 
 type Props = { children: React.ReactNode };
 
@@ -39,22 +41,6 @@ const drawGlyphs = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCont
   }
 };
 
-// Preview only: convert() in a worker keeps the main thread free for Studio. One request per paint, answered in order.
-let worker: Worker | null = null;
-// Last preview frame, drawn once. Copied back while the worker runs, so the raw scene never shows on screen.
-let last: OffscreenCanvas | null = null;
-const pending: ((r: Pick<Converted, "glyph" | "rgb">) => void)[] = [];
-const convertInWorker = (px: Uint8ClampedArray, W: number, H: number, cols: number, rows: number) => {
-  if (!worker) {
-    worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = (e) => pending.shift()?.(e.data);
-  }
-  return new Promise<Pick<Converted, "glyph" | "rgb">>((resolve) => {
-    pending.push(resolve);
-    worker!.postMessage({ px, W, H, cols, rows }, [px.buffer]);
-  });
-};
-
 /** Schema for the "ascii" checkbox in Studio's props panel. Extend your own with it: mySchema.extend(asciiSchema.shape). */
 export const asciiSchema = z.object({ ascii: z.boolean() });
 
@@ -68,8 +54,35 @@ export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P &
 const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
   !enabled ? <>{children}</> : HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>;
 
-const HtmlAscii: React.FC<Props> = ({ children }) => {
-  const recording = getRemotionEnvironment().isRendering;
+const HtmlAscii: React.FC<Props> = ({ children }) =>
+  getRemotionEnvironment().isRendering ? <RenderAscii>{children}</RenderAscii> : <PreviewAscii>{children}</PreviewAscii>;
+
+// Preview: the GPU converts and draws (gl.ts), so pixels never come back to the CPU. Without WebGL2, the CPU converts
+// a capture scaled to 2 px per region. Renders always use the CPU path below, which writes the .cast.
+const PreviewAscii: React.FC<Props> = ({ children }) => {
+  const { width: W, height: H } = useVideoConfig();
+  const [cols, rows] = useGrid();
+  const draw = useRef<ReturnType<typeof createAsciiGl> | null>(null);
+  // Stable identity: Remotion repaints whenever onPaint changes.
+  const onPaint: HtmlInCanvasOnPaint = useCallback(({ canvas, elementImage }) => {
+    const gl = canvas.getContext("webgl2", { antialias: false, depth: false });
+    if (gl) {
+      draw.current ??= createAsciiGl(gl, W, H, cols, rows);
+      return draw.current(() => gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage));
+    }
+    const ctx = canvas.getContext("2d")!;
+    const w = cols * 6, h = rows * 8;
+    ctx.drawElementImage(elementImage, 0, 0, w, h);
+    drawGlyphs(ctx, convert(ctx.getImageData(0, 0, w, h).data, w, h, cols, rows), W, H, cols, rows);
+  }, [W, H, cols, rows]);
+  return (
+    <AbsoluteFill style={{ background: "#000" }}>
+      <HtmlInCanvas width={W} height={H} onPaint={onPaint}>{children}</HtmlInCanvas>
+    </AbsoluteFill>
+  );
+};
+
+const RenderAscii: React.FC<Props> = ({ children }) => {
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const [cols, rows] = useGrid();
@@ -86,13 +99,6 @@ const HtmlAscii: React.FC<Props> = ({ children }) => {
     ctx.reset();
     ctx.drawElementImage(elementImage, 0, 0);
     const px = ctx.getImageData(0, 0, W, H).data;
-    if (!recording) {
-      if (last?.width === W && last.height === H) ctx.drawImage(last, 0, 0);
-      const out = await convertInWorker(px, W, H, cols, rows);
-      if (last?.width !== W || last.height !== H) last = new OffscreenCanvas(W, H);
-      drawGlyphs(last.getContext("2d")!, out, W, H, cols, rows);
-      return ctx.drawImage(last, 0, 0);
-    }
     // CLI render: convert synchronously and record the .cast frame.
     const out = convert(px, W, H, cols, rows);
     drawGlyphs(ctx, out, W, H, cols, rows);

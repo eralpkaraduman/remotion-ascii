@@ -12,7 +12,7 @@ const px = new Uint8ClampedArray(gunzipSync(readFileSync(new URL("cuma-960x960.r
 // Output of the reference implementation. Any change to the matching must keep this, or update it on purpose.
 const GOLDEN = "933262ea6ab77d92";
 // Per-frame budget in ms. Studio runs convert() once per previewed frame.
-const BUDGET_MS = 6; // M-series Mac: 8.9 ms before optimizing, about 4.7 ms after
+const BUDGET_MS = 4.5; // M-series Mac: 8.9 ms at first, 4.15 ms with the DejaVu atlas, about 3.5 ms now
 
 const hash = (o: ReturnType<typeof convert>) =>
   createHash("sha256").update(o.ansi).update(o.glyph).update(o.rgb).digest("hex").slice(0, 16);
