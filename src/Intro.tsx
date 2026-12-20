@@ -3,14 +3,14 @@ import { Composition, interpolate, useCurrentFrame, useVideoConfig } from "remot
 import { ascii, asciiSchema } from "remotion-ascii";
 
 // CLI intro: a dim spinning sphere. A band of light sweeps diagonally across it and leaves it lit.
-// 1280x768 is 80x24 terminal cells (8x16 px each) at 2x.
+// 640x384 is 80x24 terminal cells of 8x16 px. Small compositions preview faster: capture cost follows pixel count.
 const SWEEP = 24; // frames for the band to cross
 const HOLD = 12;
 
 export const IntroComposition = () => (
   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{
     ascii: true,
-  }} durationInFrames={SWEEP + HOLD} fps={30} width={1280} height={768} />
+  }} durationInFrames={SWEEP + HOLD} fps={30} width={640} height={384} />
 );
 
 const Intro: React.FC = () => {
@@ -21,7 +21,12 @@ const Intro: React.FC = () => {
   const lx = interpolate(p, [0, 1], [-7, 7]);
   const ly = interpolate(p, [0, 1], [3.5, -3.5]);
   return (
-    <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 8], fov: 45 }} style={{ background: "#000" }}>
+    <ThreeCanvas
+      width={width}
+      height={height}
+      camera={{ position: [0, 0, 8], fov: 45 }}
+      style={{ background: "#000" }}
+    >
       {/* The unlit sphere sits at low light; the sweep raises it to full. */}
       <ambientLight intensity={interpolate(p, [0, 1], [0.08, 0.5])} />
       <directionalLight position={[2, 3, 5]} intensity={interpolate(p, [0, 1], [0.1, 1.6])} />
