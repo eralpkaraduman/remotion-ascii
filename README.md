@@ -45,11 +45,12 @@ npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
 
 The preset overrides width and height, so a scene must hold up at every aspect ratio.
 
-- **Size from `useVideoConfig()`**: positions, font sizes and particle sizes come from `width` and `height`.
-- **Dark background**: bright pixels become dense glyphs like `@`, so a light background floods the frame.
-- **Seamless loop**: drive all motion from `frame / durationInFrames`, so the last frame leads into the first.
-- **Big, high-contrast shapes**: a cell is about 8x16 px of the scene, so smaller detail disappears. Put a black plate behind text over a busy background.
-- **3D**: `@remotion/three` scenes need `Config.setChromiumOpenGlRenderer("angle")` in `remotion.config.ts`.
+- Take positions, font sizes and particle sizes from `width` and `height` in `useVideoConfig()`.
+- Use a dark background. Bright pixels become dense glyphs like `@`, so a light background floods the frame.
+- Drive all motion from `frame / durationInFrames`. The last frame then leads into the first, and the loop is invisible.
+- Use big, high-contrast shapes. A cell covers about 8x16 px of the scene, so smaller detail disappears.
+- Put a black plate behind text that sits over a busy background.
+- For `@remotion/three` scenes, add `Config.setChromiumOpenGlRenderer("angle")` to `remotion.config.ts`.
 
 ## Fonts
 
@@ -57,4 +58,4 @@ No font is bundled. The terminal font draws the glyphs of a `.cast`. The MP4 use
 
 ## Playing a `.cast` in an app
 
-For ratatui, see `examples/ratatui-cast/`: load with `Cast::load`, draw `cast.frame_at(elapsed)`. For the web, use the `asciinema-player` npm package.
+For ratatui, see the example at https://github.com/eralpkaraduman/remotion-ascii/tree/main/examples/ratatui-cast. It loads the file with `Cast::load` and draws `cast.frame_at(elapsed)`. For the web, use the `asciinema-player` npm package.
