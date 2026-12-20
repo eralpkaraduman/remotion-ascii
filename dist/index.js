@@ -1,4 +1,4 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 // remotion-ascii. Wrap a scene in <Ascii> to draw it as ASCII:
 //   <Ascii><MyScene /></Ascii>
 // Studio previews the ASCII live. A CLI render writes the ASCII video, plus one asciicast v2 line per
@@ -33,6 +33,8 @@ const drawGlyphs = (ctx, { glyph, rgb }, W, H, cols, rows) => {
 };
 // Preview only: convert() in a worker keeps the main thread free for Studio. One request per paint, answered in order.
 let worker = null;
+// Last preview glyphs. Redrawn while the worker runs, so the raw scene never shows on screen.
+let last = null;
 const pending = [];
 const convertInWorker = (px, W, H, cols, rows) => {
     if (!worker) {
@@ -44,7 +46,8 @@ const convertInWorker = (px, W, H, cols, rows) => {
         worker.postMessage({ px, W, H, cols, rows }, [px.buffer]);
     });
 };
-export const Ascii = ({ children }) => HtmlInCanvas.isSupported() ? _jsx(HtmlAscii, { children: children }) : _jsx(CanvasAscii, { children: children });
+/** enabled={false} shows the scene unchanged. */
+export const Ascii = ({ children, enabled = true }) => !enabled ? _jsx(_Fragment, { children: children }) : HtmlInCanvas.isSupported() ? _jsx(HtmlAscii, { children: children }) : _jsx(CanvasAscii, { children: children });
 const HtmlAscii = ({ children }) => {
     const recording = getRemotionEnvironment().isRendering;
     const frame = useCurrentFrame();
@@ -62,8 +65,12 @@ const HtmlAscii = ({ children }) => {
         ctx.reset();
         ctx.drawElementImage(elementImage, 0, 0);
         const px = ctx.getImageData(0, 0, W, H).data;
-        if (!recording)
-            return drawGlyphs(ctx, await convertInWorker(px, W, H, cols, rows), W, H, cols, rows);
+        if (!recording) {
+            if (last?.glyph.length === cols * rows)
+                drawGlyphs(ctx, last, W, H, cols, rows);
+            last = await convertInWorker(px, W, H, cols, rows);
+            return drawGlyphs(ctx, last, W, H, cols, rows);
+        }
         // CLI render: convert synchronously and record the .cast frame.
         const out = convert(px, W, H, cols, rows);
         drawGlyphs(ctx, out, W, H, cols, rows);
