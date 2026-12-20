@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Render a composition wrapped in <Ascii> to an asciicast v2 file and, for social presets, an MP4.
 //   npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
+//   npx remotion-ascii join <CompositionId> [--out DIR]   (after a Studio render: join its .cast parts)
 // Run from the Remotion project root.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,24 +27,25 @@ const { positionals, values } = parseArgs({
     out: { type: "string", default: "out" },
   },
 });
-const [id] = positionals;
+const joinOnly = positionals[0] === "join";
+const id = positionals[joinOnly ? 1 : 0];
 const p = PRESETS[values.preset];
 if (!id || !p) {
-  console.error(`usage: npx remotion-ascii <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--loops N] [--out DIR]`);
+  console.error(`usage: npx remotion-ascii <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--loops N] [--out DIR]\n       npx remotion-ascii join <CompositionId> [--out DIR]`);
   process.exit(1);
 }
 const loops = Math.max(1, parseInt(values.loops, 10) || 1);
-const name = `${id}-${values.preset}`;
+const name = joinOnly ? id : `${id}-${values.preset}`;
 const [w, h] = p.video ?? [p.cols * 8, p.rows * 16];
 const run = (cmd, args) => execFileSync(cmd, args.map(String), { stdio: "inherit" });
 mkdirSync(values.out, { recursive: true });
 
 // Remotion writes artifacts to out/<id>/ regardless of the output path.
 const parts = join("out", id, "ascii-cast");
-rmSync(parts, { recursive: true, force: true });
-const video = p.video ? join(values.out, `${name}.mp4`) : join(mkdtempSync(join(tmpdir(), "ascii-")), "scene.mp4");
+if (!joinOnly) rmSync(parts, { recursive: true, force: true });
+const video = joinOnly ? null : p.video ? join(values.out, `${name}.mp4`) : join(mkdtempSync(join(tmpdir(), "ascii-")), "scene.mp4");
 const props = JSON.stringify({ asciiGrid: [p.cols, p.rows] });
-run("npx", ["remotion", "render", id, video, "--width", w, "--height", h, "--props", props, "--image-format", "png", "--crf", 16]);
+if (video) run("npx", ["remotion", "render", id, video, "--width", w, "--height", h, "--props", props, "--image-format", "png", "--crf", 16]);
 
 const cast = join(values.out, `${name}.cast`);
 const lines = (existsSync(parts) ? readdirSync(parts) : []).sort().map((f) => readFileSync(join(parts, f), "utf8"));
@@ -52,19 +54,20 @@ if (!lines[0]?.startsWith('{"version"')) {
   process.exit(1);
 }
 writeFileSync(cast, lines.join(""));
+const { width: cols, height: rows } = JSON.parse(lines[0].split("\n")[0]);
 rmSync(parts, { recursive: true });
 if (!readdirSync(join("out", id)).length) rmSync(join("out", id), { recursive: true });
 const files = [cast];
 
-if (p.video) {
+if (video && p.video) {
   files.push(video);
   if (loops > 1) {
     files.push(join(values.out, `${name}-${loops}x.mp4`));
     run("npx", ["remotion", "ffmpeg", "-v", "error", "-y", "-stream_loop", loops - 1, "-i", video, "-c", "copy", files.at(-1)]);
   }
-} else rmSync(video);
+} else if (video) rmSync(video);
 
 console.log(`\nDone:\n${files.map((f) => resolve(f)).join("\n")}`);
 console.log(`\nPreview in your own terminal (Ctrl+C quits, Space pauses):`);
-console.log(`  [ $(tput cols) -ge ${p.cols} ] && [ $(tput lines) -ge ${p.rows} ] && asciinema play --loop ${resolve(cast)} || echo "Window too small: need ${p.cols}x${p.rows}"`);
+console.log(`  [ $(tput cols) -ge ${cols} ] && [ $(tput lines) -ge ${rows} ] && asciinema play --loop ${resolve(cast)} || echo "Window too small: need ${cols}x${rows}"`);
 try { execFileSync("asciinema", ["--version"], { stdio: "ignore" }); } catch { console.log("\nasciinema is not installed. macOS: brew install asciinema. Linux: your package manager or cargo install --locked asciinema"); }

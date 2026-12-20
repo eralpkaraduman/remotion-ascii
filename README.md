@@ -30,6 +30,8 @@ Render from the project root:
 npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
 ```
 
+After a render from Studio's render button, run `npx remotion-ascii join <CompositionId>` to join its frames into `out/<CompositionId>.cast`.
+
 | Preset | Grid | Output |
 | --- | --- | --- |
 | `tui` | 80x24 | `.cast` only |
