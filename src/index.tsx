@@ -1,5 +1,6 @@
-// remotion-ascii. Use <AsciiComposition> in place of <Composition> to draw a scene as ASCII:
-//   <AsciiComposition id="Intro" component={Intro} width={1280} height={768} fps={30} durationInFrames={36} />
+// remotion-ascii. Use <Ascii.Composition> in place of <Composition> to draw a scene as ASCII:
+//   import * as Ascii from "remotion-ascii";
+//   <Ascii.Composition id="Intro" component={Intro} defaultProps={{ ascii: true }} width={1280} height={768} fps={30} durationInFrames={36} />
 // Studio previews the ASCII live. A CLI render writes the ASCII video, plus one asciicast v2 line per
 // frame as artifacts under out/<composition-id>/ascii-cast/, which the remotion-ascii CLI joins into a .cast.
 // Glyphs are drawn in the system monospace font; no font is bundled.
@@ -8,7 +9,7 @@
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
 import { useEffect, useRef, useState } from "react";
-import { AbsoluteFill, Artifact, Composition, CompositionProps, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Artifact, Composition as RemotionComposition, CompositionProps, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, Internals, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { z } from "zod";
 
@@ -57,16 +58,22 @@ const asciiSchema = z.object({ ascii: z.boolean() });
 
 /**
  * A <Composition> drawn as ASCII. Studio shows an "ascii" checkbox in its props panel to turn the ASCII off.
- * Takes the same props as <Composition>. A schema you pass is extended with the checkbox.
+ * Use it as <Ascii.Composition> (import * as Ascii from "remotion-ascii"), with defaultProps written inline,
+ * so Studio can save prop changes. A schema you pass is extended with the checkbox.
  */
-export const AsciiComposition = <S extends z.ZodObject>({ component: C, schema, defaultProps, ...rest }: Omit<CompositionProps<S, z.infer<S>>, "lazyComponent" | "component" | "schema" | "defaultProps"> & { component: React.ComponentType<z.infer<S>>; schema?: S; defaultProps?: z.infer<S> }) => (
-  <Composition
+export const Composition = <S extends z.ZodObject>({ component: C, schema, defaultProps, ...rest }: Omit<CompositionProps<S, z.infer<S>>, "lazyComponent" | "component" | "schema" | "defaultProps"> & { component: React.ComponentType<z.infer<S>>; schema?: S; defaultProps: z.infer<S> & { ascii?: boolean } }) => (
+  <RemotionComposition
     {...(rest as any)}
     schema={schema ? schema.extend(asciiSchema.shape) : asciiSchema}
-    defaultProps={{ ...defaultProps, ascii: true }}
+    defaultProps={{ ascii: true, ...defaultProps }}
     component={({ ascii, ...props }: { ascii: boolean }) => <Ascii enabled={ascii}><C {...(props as any)} /></Ascii>}
   />
 );
+
+// Studio finds a composition's file from where its JSX was written, so it can save prop changes there.
+// Remotion records that for its own <Composition>; this asks it to record ours too, passed on via ...rest.
+// ponytail: Internals is not public API; if it goes away, Studio's "save default props" fails, nothing else.
+Internals.addSequenceStackTraces(Composition);
 
 const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
   !enabled ? <>{children}</> : HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>;

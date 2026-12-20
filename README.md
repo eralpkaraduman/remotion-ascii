@@ -1,6 +1,6 @@
 # remotion-ascii
 
-Render any Remotion composition as ASCII. `<AsciiComposition>` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
+Render any Remotion composition as ASCII. `<Ascii.Composition>` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
 
 - Remotion Studio shows the ASCII live while you edit.
 - One CLI command writes an asciicast v2 `.cast` file for terminals and TUI apps.
@@ -16,13 +16,15 @@ It needs Remotion 4.0.550 or later and zod 4 (`npx remotion add zod`). Playing a
 
 ## Use
 
-Use `<AsciiComposition>` in place of `<Composition>`. It takes the same props:
+Use `<Ascii.Composition>` in place of `<Composition>`. It takes the same props:
 
 ```tsx
-import { AsciiComposition } from "remotion-ascii";
+import * as Ascii from "remotion-ascii";
 
-<AsciiComposition id="Intro" component={Intro} width={1280} height={768} fps={30} durationInFrames={90} />
+<Ascii.Composition id="Intro" component={Intro} defaultProps={{ ascii: true }} width={1280} height={768} fps={30} durationInFrames={90} />
 ```
+
+Keep the `Ascii.` prefix and write `defaultProps` inline. Studio needs both to find the composition and save prop changes.
 
 Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. A `schema` you pass gets the checkbox added.
 
