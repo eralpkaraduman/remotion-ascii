@@ -58,7 +58,7 @@ The preset overrides width and height, so a scene must hold up at every aspect r
 
 ## Browsers
 
-In Chrome, the scene is captured the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
+In Chrome, remotion-ascii captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
 
 Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML around them is not converted. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas shows unchanged.
 
