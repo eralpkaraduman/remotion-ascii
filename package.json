@@ -22,13 +22,15 @@
   },
   "peerDependencies": {
     "react": ">=18",
-    "remotion": ">=4.0.550"
+    "remotion": ">=4.0.550",
+    "zod": ">=4"
   },
   "devDependencies": {
     "@types/react": "^19",
     "react": "^19",
     "remotion": "^4.0.550",
-    "typescript": "^5"
+    "typescript": "^5",
+    "zod": "^4.6.7"
   },
   "license": "UNLICENSED"
 }

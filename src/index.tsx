@@ -1,5 +1,5 @@
-// remotion-ascii. Wrap a scene in <Ascii> to draw it as ASCII:
-//   <Ascii><MyScene /></Ascii>
+// remotion-ascii. Use <AsciiComposition> in place of <Composition> to draw a scene as ASCII:
+//   <AsciiComposition id="Intro" component={Intro} width={1280} height={768} fps={30} durationInFrames={36} />
 // Studio previews the ASCII live. A CLI render writes the ASCII video, plus one asciicast v2 line per
 // frame as artifacts under out/<composition-id>/ascii-cast/, which the remotion-ascii CLI joins into a .cast.
 // Glyphs are drawn in the system monospace font; no font is bundled.
@@ -8,7 +8,9 @@
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
 import { useEffect, useRef, useState } from "react";
-import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Artifact, Composition, CompositionProps, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
+
+import { z } from "zod";
 
 import { convert, Converted, GLYPHS } from "./convert.js";
 
@@ -51,8 +53,22 @@ const convertInWorker = (px: Uint8ClampedArray, W: number, H: number, cols: numb
   });
 };
 
-/** enabled={false} shows the scene unchanged. */
-export const Ascii: React.FC<Props & { enabled?: boolean }> = ({ children, enabled = true }) =>
+const asciiSchema = z.object({ ascii: z.boolean() });
+
+/**
+ * A <Composition> drawn as ASCII. Studio shows an "ascii" checkbox in its props panel to turn the ASCII off.
+ * Takes the same props as <Composition>. A schema you pass is extended with the checkbox.
+ */
+export const AsciiComposition = <S extends z.ZodObject>({ component: C, schema, defaultProps, ...rest }: Omit<CompositionProps<S, z.infer<S>>, "lazyComponent" | "component" | "schema" | "defaultProps"> & { component: React.ComponentType<z.infer<S>>; schema?: S; defaultProps?: z.infer<S> }) => (
+  <Composition
+    {...(rest as any)}
+    schema={schema ? schema.extend(asciiSchema.shape) : asciiSchema}
+    defaultProps={{ ...defaultProps, ascii: true }}
+    component={({ ascii, ...props }: { ascii: boolean }) => <Ascii enabled={ascii}><C {...(props as any)} /></Ascii>}
+  />
+);
+
+const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
   !enabled ? <>{children}</> : HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>;
 
 const HtmlAscii: React.FC<Props> = ({ children }) => {

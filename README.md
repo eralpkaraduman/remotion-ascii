@@ -1,6 +1,6 @@
 # remotion-ascii
 
-Render any Remotion composition as ASCII. `<Ascii>` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
+Render any Remotion composition as ASCII. `<AsciiComposition>` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
 
 - Remotion Studio shows the ASCII live while you edit.
 - One CLI command writes an asciicast v2 `.cast` file for terminals and TUI apps.
@@ -12,17 +12,19 @@ Render any Remotion composition as ASCII. `<Ascii>` redraws a scene as glyphs, p
 npm i github:eralpkaraduman/remotion-ascii
 ```
 
-It needs Remotion 4.0.550 or later. Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
+It needs Remotion 4.0.550 or later and zod 4 (`npx remotion add zod`). Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
 
 ## Use
 
-Wrap the scene where the composition is registered:
+Use `<AsciiComposition>` in place of `<Composition>`. It takes the same props:
 
 ```tsx
-import { Ascii } from "remotion-ascii";
+import { AsciiComposition } from "remotion-ascii";
 
-<Composition id="Intro" component={() => <Ascii><Intro /></Ascii>} width={960} height={960} fps={30} durationInFrames={90} />
+<AsciiComposition id="Intro" component={Intro} width={1280} height={768} fps={30} durationInFrames={90} />
 ```
+
+Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. A `schema` you pass gets the checkbox added.
 
 Render from the project root:
 
@@ -56,7 +58,7 @@ The preset overrides width and height, so a scene must hold up at every aspect r
 
 ## Browsers
 
-In Chrome, `<Ascii>` captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
+In Chrome, the scene is captured the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
 
 Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML around them is not converted. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas shows unchanged.
 
