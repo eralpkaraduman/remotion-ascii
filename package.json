@@ -17,8 +17,11 @@
     "bin"
   ],
   "scripts": {
-    "build": "tsc",
-    "test": "node --test test/*.test.ts"
+    "build": "npm run atlas && tsc",
+    "test": "node --test test/*.test.ts",
+    "atlas": "node scripts/atlas.mjs",
+    "pretest": "npm run atlas",
+    "prepare": "npm run build"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -27,6 +30,7 @@
   },
   "devDependencies": {
     "@types/react": "^19",
+    "opentype.js": "^2.0.2",
     "react": "^19",
     "remotion": "^4.0.550",
     "typescript": "^5",

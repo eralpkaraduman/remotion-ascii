@@ -1,3 +1,5 @@
 node_modules
 *.tgz
 examples/ratatui-cast/target
+dist
+src/atlas.ts
