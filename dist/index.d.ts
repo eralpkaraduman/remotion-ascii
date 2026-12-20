@@ -1,14 +1,9 @@
-import { CompositionProps } from "remotion";
 import { z } from "zod";
-/**
- * A <Composition> drawn as ASCII. Studio shows an "ascii" checkbox in its props panel to turn the ASCII off.
- * Use it as <Ascii.Composition> (import * as Ascii from "remotion-ascii"), with defaultProps written inline,
- * so Studio can save prop changes. A schema you pass is extended with the checkbox.
- */
-export declare const Composition: <S extends z.ZodObject>({ component: C, schema, defaultProps, ...rest }: Omit<CompositionProps<S, z.infer<S>>, "lazyComponent" | "component" | "schema" | "defaultProps"> & {
-    component: React.ComponentType<z.infer<S>>;
-    schema?: S;
-    defaultProps: z.infer<S> & {
-        ascii?: boolean;
-    };
-}) => import("react").JSX.Element;
+/** Schema for the "ascii" checkbox in Studio's props panel. Extend your own with it: mySchema.extend(asciiSchema.shape). */
+export declare const asciiSchema: z.ZodObject<{
+    ascii: z.ZodBoolean;
+}, z.core.$strip>;
+/** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component. */
+export declare const ascii: <P extends object>(C: React.ComponentType<P>) => React.FC<P & {
+    ascii: boolean;
+}>;

@@ -1,6 +1,7 @@
-// remotion-ascii. Use <Ascii.Composition> in place of <Composition> to draw a scene as ASCII:
-//   import * as Ascii from "remotion-ascii";
-//   <Ascii.Composition id="Intro" component={Intro} defaultProps={{ ascii: true }} width={1280} height={768} fps={30} durationInFrames={36} />
+// remotion-ascii. Draw a scene as ASCII, with an "ascii" checkbox in Studio's props panel:
+//   import { ascii, asciiSchema } from "remotion-ascii";
+//   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true }} ... />
+// Use Remotion's own <Composition> with defaultProps written inline: Studio saves prop changes only for that.
 // Studio previews the ASCII live. A CLI render writes the ASCII video, plus one asciicast v2 line per
 // frame as artifacts under out/<composition-id>/ascii-cast/, which the remotion-ascii CLI joins into a .cast.
 // Glyphs are drawn in the system monospace font; no font is bundled.
@@ -9,7 +10,7 @@
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
 import { useEffect, useRef, useState } from "react";
-import { AbsoluteFill, Artifact, Composition as RemotionComposition, CompositionProps, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, Internals, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { z } from "zod";
 
@@ -54,26 +55,15 @@ const convertInWorker = (px: Uint8ClampedArray, W: number, H: number, cols: numb
   });
 };
 
-const asciiSchema = z.object({ ascii: z.boolean() });
+/** Schema for the "ascii" checkbox in Studio's props panel. Extend your own with it: mySchema.extend(asciiSchema.shape). */
+export const asciiSchema = z.object({ ascii: z.boolean() });
 
-/**
- * A <Composition> drawn as ASCII. Studio shows an "ascii" checkbox in its props panel to turn the ASCII off.
- * Use it as <Ascii.Composition> (import * as Ascii from "remotion-ascii"), with defaultProps written inline,
- * so Studio can save prop changes. A schema you pass is extended with the checkbox.
- */
-export const Composition = <S extends z.ZodObject>({ component: C, schema, defaultProps, ...rest }: Omit<CompositionProps<S, z.infer<S>>, "lazyComponent" | "component" | "schema" | "defaultProps"> & { component: React.ComponentType<z.infer<S>>; schema?: S; defaultProps: z.infer<S> & { ascii?: boolean } }) => (
-  <RemotionComposition
-    {...(rest as any)}
-    schema={schema ? schema.extend(asciiSchema.shape) : asciiSchema}
-    defaultProps={{ ascii: true, ...defaultProps }}
-    component={({ ascii, ...props }: { ascii: boolean }) => <Ascii enabled={ascii}><C {...(props as any)} /></Ascii>}
-  />
-);
-
-// Studio finds a composition's file from where its JSX was written, so it can save prop changes there.
-// Remotion records that for its own <Composition>; this asks it to record ours too, passed on via ...rest.
-// ponytail: Internals is not public API; if it goes away, Studio's "save default props" fails, nothing else.
-Internals.addSequenceStackTraces(Composition);
+const wrapped = new WeakMap<React.ComponentType<any>, React.FC<any>>();
+/** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component. */
+export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P & { ascii: boolean }> => {
+  if (!wrapped.has(C)) wrapped.set(C, ({ ascii: on, ...props }: { ascii: boolean }) => <Ascii enabled={on}><C {...(props as P)} /></Ascii>);
+  return wrapped.get(C)!;
+};
 
 const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
   !enabled ? <>{children}</> : HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>;

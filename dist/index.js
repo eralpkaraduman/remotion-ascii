@@ -1,7 +1,8 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-// remotion-ascii. Use <Ascii.Composition> in place of <Composition> to draw a scene as ASCII:
-//   import * as Ascii from "remotion-ascii";
-//   <Ascii.Composition id="Intro" component={Intro} defaultProps={{ ascii: true }} width={1280} height={768} fps={30} durationInFrames={36} />
+// remotion-ascii. Draw a scene as ASCII, with an "ascii" checkbox in Studio's props panel:
+//   import { ascii, asciiSchema } from "remotion-ascii";
+//   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true }} ... />
+// Use Remotion's own <Composition> with defaultProps written inline: Studio saves prop changes only for that.
 // Studio previews the ASCII live. A CLI render writes the ASCII video, plus one asciicast v2 line per
 // frame as artifacts under out/<composition-id>/ascii-cast/, which the remotion-ascii CLI joins into a .cast.
 // Glyphs are drawn in the system monospace font; no font is bundled.
@@ -10,7 +11,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
 import { useEffect, useRef, useState } from "react";
-import { AbsoluteFill, Artifact, Composition as RemotionComposition, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, Internals, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 import { convert, GLYPHS } from "./convert.js";
 // The render script passes the preset grid. Without it (Studio), cells are 8x16 px.
@@ -48,17 +49,15 @@ const convertInWorker = (px, W, H, cols, rows) => {
         worker.postMessage({ px, W, H, cols, rows }, [px.buffer]);
     });
 };
-const asciiSchema = z.object({ ascii: z.boolean() });
-/**
- * A <Composition> drawn as ASCII. Studio shows an "ascii" checkbox in its props panel to turn the ASCII off.
- * Use it as <Ascii.Composition> (import * as Ascii from "remotion-ascii"), with defaultProps written inline,
- * so Studio can save prop changes. A schema you pass is extended with the checkbox.
- */
-export const Composition = ({ component: C, schema, defaultProps, ...rest }) => (_jsx(RemotionComposition, { ...rest, schema: schema ? schema.extend(asciiSchema.shape) : asciiSchema, defaultProps: { ascii: true, ...defaultProps }, component: ({ ascii, ...props }) => _jsx(Ascii, { enabled: ascii, children: _jsx(C, { ...props }) }) }));
-// Studio finds a composition's file from where its JSX was written, so it can save prop changes there.
-// Remotion records that for its own <Composition>; this asks it to record ours too, passed on via ...rest.
-// ponytail: Internals is not public API; if it goes away, Studio's "save default props" fails, nothing else.
-Internals.addSequenceStackTraces(Composition);
+/** Schema for the "ascii" checkbox in Studio's props panel. Extend your own with it: mySchema.extend(asciiSchema.shape). */
+export const asciiSchema = z.object({ ascii: z.boolean() });
+const wrapped = new WeakMap();
+/** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component. */
+export const ascii = (C) => {
+    if (!wrapped.has(C))
+        wrapped.set(C, ({ ascii: on, ...props }) => _jsx(Ascii, { enabled: on, children: _jsx(C, { ...props }) }));
+    return wrapped.get(C);
+};
 const Ascii = ({ children, enabled }) => !enabled ? _jsx(_Fragment, { children: children }) : HtmlInCanvas.isSupported() ? _jsx(HtmlAscii, { children: children }) : _jsx(CanvasAscii, { children: children });
 const HtmlAscii = ({ children }) => {
     const recording = getRemotionEnvironment().isRendering;
