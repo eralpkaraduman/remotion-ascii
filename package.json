@@ -20,7 +20,7 @@
     "build": "npm run atlas && tsc",
     "test": "node --test test/*.test.ts",
     "atlas": "node scripts/atlas.mjs",
-    "pretest": "npm run atlas",
+    "pretest": "npm run build",
     "prepare": "npm run build"
   },
   "peerDependencies": {
