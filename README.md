@@ -12,7 +12,7 @@ Render any Remotion composition as ASCII. `<Ascii>` redraws a scene as glyphs, p
 npm i github:eralpkaraduman/remotion-ascii
 ```
 
-It needs Remotion 4.0.534 or later. Studio needs Chrome, because `<Ascii>` uses Chrome's HTML-in-canvas. Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
+It needs Remotion 4.0.550 or later. Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
 
 ## Use
 
@@ -51,6 +51,12 @@ The preset overrides width and height, so a scene must hold up at every aspect r
 - Use big, high-contrast shapes. A cell covers about 8x16 px of the scene, so smaller detail disappears.
 - Put a black plate behind text that sits over a busy background.
 - For `@remotion/three` scenes, add `Config.setChromiumOpenGlRenderer("angle")` to `remotion.config.ts`.
+
+## Browsers
+
+In Chrome, `<Ascii>` captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
+
+Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML around them is not converted. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas shows unchanged.
 
 ## Fonts
 
