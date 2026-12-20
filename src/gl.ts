@@ -69,9 +69,7 @@ void main() {
   o = vec4(c.rgb * texture(glyphs, uv).a, 1.0);
 }`;
 
-export type AsciiGl = ReturnType<typeof createAsciiGl>;
-
-export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, cols: number, rows: number, sw = W, sh = H) => {
+export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, cols: number, rows: number) => {
   const float = !!gl.getExtension("EXT_color_buffer_float");
   const program = (fs: string) => {
     const p = gl.createProgram()!;
@@ -97,10 +95,7 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
   };
 
   const pRegions = program(REGIONS), pMatch = program(MATCH), pDraw = program(DRAW);
-  const regions = texture(cols * GX, rows * GY, true), cells = texture(cols, rows, false);
-  const src = gl.createTexture()!;
-  gl.bindTexture(gl.TEXTURE_2D, src);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, sw, sh);
+  const regions = texture(cols * GX, rows * GY, true), cells = texture(cols, rows, false), src = texture(W, H, false).t;
 
   // Glyph texture: one cell per glyph, white on transparent, same font as the CPU path.
   const cw = W / cols, ch = H / rows;
@@ -108,8 +103,6 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
   const a = atlas.getContext("2d")!;
   a.font = `bold ${ch * 0.85}px monospace`; a.textAlign = "center"; a.textBaseline = "middle"; a.fillStyle = "#fff";
   ATLAS.forEach(([g], i) => a.fillText(g, (i + 0.5) * Math.ceil(cw), Math.ceil(ch) / 2));
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const glyphs = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, glyphs);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
@@ -119,7 +112,7 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
   gl.useProgram(pMatch);
   gl.uniform4fv(gl.getUniformLocation(pMatch, "vecs"), new Float32Array(ATLAS.flatMap(([, v]) => v)));
   gl.useProgram(pRegions);
-  gl.uniform2f(gl.getUniformLocation(pRegions, "cell"), sw / cols, sh / rows);
+  gl.uniform2f(gl.getUniformLocation(pRegions, "cell"), cw, ch);
   gl.useProgram(pDraw);
   gl.uniform2f(gl.getUniformLocation(pDraw, "cell"), cw, ch);
   gl.uniform2f(gl.getUniformLocation(pDraw, "size"), W, H);
@@ -139,9 +132,7 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
   const draw = (upload: () => void) => {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, src);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     upload();
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     pass(pRegions, regions.fb, regions.w, regions.h, src);
     pass(pMatch, cells.fb, cols, rows, regions.t);
     pass(pDraw, null, W, H, cells.t, glyphs);

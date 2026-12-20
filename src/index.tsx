@@ -11,12 +11,10 @@
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
-
 import { z } from "zod";
 
 import { convert, Converted, GLYPHS } from "./convert.js";
 import { createAsciiGl } from "./gl.js";
-
 
 type Props = { children: React.ReactNode };
 
@@ -57,8 +55,8 @@ const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
 const HtmlAscii: React.FC<Props> = ({ children }) =>
   getRemotionEnvironment().isRendering ? <RenderAscii>{children}</RenderAscii> : <PreviewAscii>{children}</PreviewAscii>;
 
-// Preview: the GPU converts and draws (gl.ts), so pixels never come back to the CPU. Without WebGL2, the CPU converts
-// a capture scaled to 2 px per region. Renders always use the CPU path below, which writes the .cast.
+// Preview: the GPU converts and draws (gl.ts), so pixels never come back to the CPU.
+// Renders always use the CPU path below, which writes the .cast.
 const PreviewAscii: React.FC<Props> = ({ children }) => {
   const { width: W, height: H } = useVideoConfig();
   const [cols, rows] = useGrid();
@@ -74,15 +72,10 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
     const key = `${version.current.frame}:${version.current.renders}`, now = performance.now();
     if (key === painted.current.key && now - painted.current.t < 50) return;
     painted.current = { key, t: now };
-    const gl = canvas.getContext("webgl2", { antialias: false, depth: false });
-    if (gl) {
-      draw.current ??= createAsciiGl(gl, W, H, cols, rows);
-      return draw.current(() => gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage));
-    }
-    const ctx = canvas.getContext("2d")!;
-    const w = cols * 6, h = rows * 8;
-    ctx.drawElementImage(elementImage, 0, 0, w, h);
-    drawGlyphs(ctx, convert(ctx.getImageData(0, 0, w, h).data, w, h, cols, rows), W, H, cols, rows);
+    // Every Chrome with HTML-in-canvas has WebGL2, in software (SwiftShader) when there is no GPU.
+    const gl = canvas.getContext("webgl2", { antialias: false, depth: false })!;
+    draw.current ??= createAsciiGl(gl, W, H, cols, rows);
+    draw.current(() => gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage));
   }, [W, H, cols, rows]);
   return (
     <AbsoluteFill style={{ background: "#000" }}>
@@ -111,8 +104,7 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
     // CLI render: convert synchronously and record the .cast frame.
     const out = convert(px, W, H, cols, rows);
     drawGlyphs(ctx, out, W, H, cols, rows);
-    const ansi = out.ansi;
-    const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + ansi;
+    const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi;
     const header = n === 0 ? JSON.stringify({ version: 2, width: cols, height: rows, env: { TERM: "xterm-256color" } }) + "\n" : "";
     return new Promise<void>((resolve) => {
       committed.current = resolve;
