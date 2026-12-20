@@ -1,5 +1,6 @@
+#!/usr/bin/env node
 // Render a composition wrapped in <Ascii> to an asciicast v2 file and, for social presets, an MP4.
-//   npm run ascii -- <CompositionId> --preset <name> [--loops N] [--out DIR]
+//   npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
 // Run from the Remotion project root.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,7 +29,7 @@ const { positionals, values } = parseArgs({
 const [id] = positionals;
 const p = PRESETS[values.preset];
 if (!id || !p) {
-  console.error(`usage: npm run ascii -- <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--loops N] [--out DIR]`);
+  console.error(`usage: npx remotion-ascii <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--loops N] [--out DIR]`);
   process.exit(1);
 }
 const loops = Math.max(1, parseInt(values.loops, 10) || 1);
@@ -66,3 +67,4 @@ if (p.video) {
 console.log(`\nDone:\n${files.map((f) => resolve(f)).join("\n")}`);
 console.log(`\nPreview in your own terminal (Ctrl+C quits, Space pauses):`);
 console.log(`  [ $(tput cols) -ge ${p.cols} ] && [ $(tput lines) -ge ${p.rows} ] && asciinema play --loop ${resolve(cast)} || echo "Window too small: need ${p.cols}x${p.rows}"`);
+try { execFileSync("asciinema", ["--version"], { stdio: "ignore" }); } catch { console.log("\nasciinema is not installed. macOS: brew install asciinema. Linux: your package manager or cargo install --locked asciinema"); }

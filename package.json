@@ -1,0 +1,13 @@
+{
+  "name": "remotion-ascii",
+  "version": "0.1.0",
+  "description": "Render any Remotion composition as ASCII: live in Studio, as an MP4, and as an asciicast (.cast) for terminals and TUI apps.",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "bin": { "remotion-ascii": "bin/remotion-ascii.mjs" },
+  "files": ["dist", "bin"],
+  "scripts": { "build": "tsc" },
+  "peerDependencies": { "remotion": ">=4.0.534", "react": ">=18" },
+  "devDependencies": { "remotion": "^4.0.548", "react": "^19", "@types/react": "^19", "typescript": "^5" },
+  "license": "UNLICENSED"
+}

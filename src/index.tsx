@@ -1,7 +1,7 @@
-// Installed by the remotion-ascii skill. Wrap a scene in <Ascii> to draw it as ASCII:
+// remotion-ascii. Wrap a scene in <Ascii> to draw it as ASCII:
 //   <Ascii><MyScene /></Ascii>
 // Studio previews the ASCII live. A CLI render writes the ASCII video, plus one asciicast v2 line per
-// frame as artifacts under out/<composition-id>/ascii-cast/, which ascii/render.mjs joins into a .cast.
+// frame as artifacts under out/<composition-id>/ascii-cast/, which the remotion-ascii CLI joins into a .cast.
 //
 // Shape matching: each cell is split into 3x4 regions. The cell's brightness per region is compared with
 // each glyph's ink coverage per region, and the nearest glyph wins. Glyph color is the brightness-weighted

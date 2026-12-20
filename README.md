@@ -1,0 +1,60 @@
+# remotion-ascii
+
+Render any Remotion composition as ASCII. `<Ascii>` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
+
+- Remotion Studio shows the ASCII live while you edit.
+- One CLI command writes an asciicast v2 `.cast` file for terminals and TUI apps.
+- Social presets also write an ASCII MP4.
+
+## Install
+
+```
+npm i github:eralpkaraduman/remotion-ascii
+```
+
+It needs Remotion 4.0.534 or later. Studio needs Chrome, because `<Ascii>` uses Chrome's HTML-in-canvas. Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
+
+## Use
+
+Wrap the scene where the composition is registered:
+
+```tsx
+import { Ascii } from "remotion-ascii";
+
+<Composition id="Intro" component={() => <Ascii><Intro /></Ascii>} width={960} height={960} fps={30} durationInFrames={90} />
+```
+
+Render from the project root:
+
+```
+npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
+```
+
+| Preset | Grid | Output |
+| --- | --- | --- |
+| `tui` | 80x24 | `.cast` only |
+| `tui-small` | 60x15 | `.cast` only |
+| `square` | 120x60 | `.cast` and 1080x1080 MP4 |
+| `portrait` | 120x75 | `.cast` and 1080x1350 MP4 |
+| `vertical` | 90x80 | `.cast` and 1080x1920 MP4 |
+| `landscape` | 160x45 | `.cast` and 1920x1080 MP4 |
+
+`--loops N` adds an `-Nx.mp4` copy for platforms that play a video once. Default `--out` is `out/`. The command prints a preview line that checks the window size and runs `asciinema play --loop <file.cast>`. In the player, Space pauses, `.` steps a frame and Ctrl+C quits.
+
+## Rules for scenes
+
+The preset overrides width and height, so a scene must hold up at every aspect ratio.
+
+- **Size from `useVideoConfig()`**: positions, font sizes and particle sizes come from `width` and `height`.
+- **Dark background**: bright pixels become dense glyphs like `@`, so a light background floods the frame.
+- **Seamless loop**: drive all motion from `frame / durationInFrames`, so the last frame leads into the first.
+- **Big, high-contrast shapes**: a cell is about 8x16 px of the scene, so smaller detail disappears. Put a black plate behind text over a busy background.
+- **3D**: `@remotion/three` scenes need `Config.setChromiumOpenGlRenderer("angle")` in `remotion.config.ts`.
+
+## Fonts
+
+No font is bundled. The terminal font draws the glyphs of a `.cast`. The MP4 uses the system's default monospace font.
+
+## Playing a `.cast` in an app
+
+For ratatui, see `examples/ratatui-cast/`: load with `Cast::load`, draw `cast.frame_at(elapsed)`. For the web, use the `asciinema-player` npm package.
