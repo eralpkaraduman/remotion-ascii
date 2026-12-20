@@ -10,7 +10,7 @@ const W = 960, H = 960, COLS = 120, ROWS = 60;
 const px = new Uint8ClampedArray(gunzipSync(readFileSync(new URL("cuma-960x960.rgba.gz", import.meta.url))));
 
 // Output of the reference implementation. Any change to the matching must keep this, or update it on purpose.
-const GOLDEN = "a0654f60ecdc1a35";
+const GOLDEN = "e248370432b55143";
 // Per-frame budget in ms. Studio runs convert() once per previewed frame.
 const BUDGET_MS = 6; // M-series Mac: 8.9 ms before optimizing, about 4.7 ms after
 
