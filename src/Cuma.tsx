@@ -4,6 +4,9 @@ import { AbsoluteFill, Composition, random, Sequence, staticFile, useCurrentFram
 import * as THREE from "three";
 import { Word } from "./Composition";
 import { Ascii } from "remotion-ascii";
+import { z } from "zod";
+
+const schema = z.object({ ascii: z.boolean() });
 
 const WORDS = ["HAYIRLI", "CUMALAR", "ÇİÇEXLERİM"];
 const WORD_FRAMES = 40;
@@ -12,7 +15,9 @@ const FLOWER_RADIUS = 2.4; // fits the height; shrinks on tall presets so it fit
 
 // Size is a default; npm run ascii overrides it per preset.
 export const CumaComposition = () => (
-  <Composition id="Cuma" component={({ ascii }: { ascii: boolean }) => <Ascii enabled={ascii}><Cuma /></Ascii>} defaultProps={{ ascii: true }} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
+  <Composition id="Cuma" schema={schema} component={({ ascii }: z.infer<typeof schema>) => <Ascii enabled={ascii}><Cuma /></Ascii>} defaultProps={{
+    ascii: true,
+  }} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
 );
 
 const Cuma: React.FC = () => {
