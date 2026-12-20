@@ -8,9 +8,9 @@
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
 import { useEffect, useRef, useState } from "react";
-import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 
-import { convert, GLYPHS } from "./convert.js";
+import { convert, Converted, GLYPHS } from "./convert.js";
 
 type Props = { children: React.ReactNode };
 
@@ -20,27 +20,40 @@ const useGrid = () => {
   return (getInputProps().asciiGrid as [number, number] | undefined) ?? [Math.floor(W / 8), Math.floor(H / 16)];
 };
 
-/** Replace the canvas content with the ASCII version of its pixels. Returns the frame as ANSI text. */
-const drawAscii = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, px: Uint8ClampedArray, W: number, H: number, cols: number, rows: number) => {
+/** Replace the canvas content with the glyphs. */
+const drawGlyphs = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, { glyph, rgb }: Pick<Converted, "glyph" | "rgb">, W: number, H: number, cols: number, rows: number) => {
   const cw = W / cols, ch = H / rows;
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
   ctx.font = `bold ${ch * 0.85}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const { glyph, rgb, ansi } = convert(px, W, H, cols, rows);
   for (let i = 0; i < glyph.length; i++) {
     if (!glyph[i]) continue;
     ctx.fillStyle = `rgb(${rgb[i * 3]},${rgb[i * 3 + 1]},${rgb[i * 3 + 2]})`;
     ctx.fillText(GLYPHS[glyph[i]], ((i % cols) + 0.5) * cw, (Math.floor(i / cols) + 0.5) * ch);
   }
-  return ansi;
+};
+
+// Preview only: convert() in a worker keeps the main thread free for Studio. One request per paint, answered in order.
+let worker: Worker | null = null;
+const pending: ((r: Pick<Converted, "glyph" | "rgb">) => void)[] = [];
+const convertInWorker = (px: Uint8ClampedArray, W: number, H: number, cols: number, rows: number) => {
+  if (!worker) {
+    worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+    worker.onmessage = (e) => pending.shift()?.(e.data);
+  }
+  return new Promise<Pick<Converted, "glyph" | "rgb">>((resolve) => {
+    pending.push(resolve);
+    worker!.postMessage({ px, W, H, cols, rows }, [px.buffer]);
+  });
 };
 
 export const Ascii: React.FC<Props> = ({ children }) =>
   HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>;
 
 const HtmlAscii: React.FC<Props> = ({ children }) => {
+  const recording = getRemotionEnvironment().isRendering;
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const [cols, rows] = useGrid();
@@ -51,12 +64,17 @@ const HtmlAscii: React.FC<Props> = ({ children }) => {
   // Resolve onPaint only after the <Artifact> for this frame is in the tree, so the render captures it.
   useEffect(() => { committed.current?.(); committed.current = null; }, [line]);
 
-  const onPaint: HtmlInCanvasOnPaint = ({ canvas, elementImage }) => {
+  const onPaint: HtmlInCanvasOnPaint = async ({ canvas, elementImage }) => {
     const n = frameRef.current;
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
     ctx.reset();
     ctx.drawElementImage(elementImage, 0, 0);
-    const ansi = drawAscii(ctx, ctx.getImageData(0, 0, W, H).data, W, H, cols, rows);
+    const px = ctx.getImageData(0, 0, W, H).data;
+    if (!recording) return drawGlyphs(ctx, await convertInWorker(px, W, H, cols, rows), W, H, cols, rows);
+    // CLI render: convert synchronously and record the .cast frame.
+    const out = convert(px, W, H, cols, rows);
+    drawGlyphs(ctx, out, W, H, cols, rows);
+    const ansi = out.ansi;
     const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + ansi;
     const header = n === 0 ? JSON.stringify({ version: 2, width: cols, height: rows, env: { TERM: "xterm-256color" } }) + "\n" : "";
     return new Promise<void>((resolve) => {
@@ -102,7 +120,7 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
         const r = c.getBoundingClientRect();
         ctx.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k);
       }
-      drawAscii(ctx, ctx.getImageData(0, 0, W, H).data, W, H, cols, rows);
+      drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows), W, H, cols, rows);
     };
     return () => { cancelAnimationFrame(id); continueRender(handle); };
   }, [frame, W, H, cols, rows]);
