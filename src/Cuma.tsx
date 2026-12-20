@@ -12,7 +12,7 @@ const FLOWER_RADIUS = 2.4; // fits the height; shrinks on tall presets so it fit
 
 // Size is a default; npm run ascii overrides it per preset.
 export const CumaComposition = () => (
-  <Composition id="Cuma" component={() => <Ascii><Cuma /></Ascii>} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
+  <Composition id="Cuma" component={({ ascii }: { ascii: boolean }) => <Ascii enabled={ascii}><Cuma /></Ascii>} defaultProps={{ ascii: true }} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
 );
 
 const Cuma: React.FC = () => {
@@ -22,7 +22,11 @@ const Cuma: React.FC = () => {
   const spin = p * Math.PI * 2;
   return (
     <AbsoluteFill style={{ background: "#000" }}>
-      <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 6], fov: 50 }}>
+      <ThreeCanvas
+        width={width}
+        height={height}
+        camera={{ position: [0, 0, 6], fov: 50 }}
+      >
         <ambientLight intensity={0.6} />
         <directionalLight position={[2, 3, 5]} intensity={2} />
         <group rotation={[Math.sin(spin) * 0.35, Math.cos(spin) * 0.35, -spin]}>
