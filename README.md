@@ -25,7 +25,7 @@ import { ascii, asciiSchema } from "remotion-ascii";
 <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true }} width={1280} height={768} fps={30} durationInFrames={90} />
 ```
 
-Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. With your own schema, use `mySchema.extend(asciiSchema.shape)`. Write `defaultProps` inline so Studio can save changes to it.
+Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. With your own schema, use `mySchema.extend(asciiSchema.shape)`. Write `defaultProps` inline so Studio can save changes to it. Add `asciiColumns: 80` to `defaultProps` to set the grid width in cells. Studio then shows it as a number field. Rows follow from the frame's shape, with cells twice as tall as wide. Without it, each cell is 8x16 px. The CLI presets set their own grid.
 
 Keep compositions small for a fast preview. Capture cost grows with the pixel count, and the ASCII grid needs only 8x16 px per cell. For an 80x24 terminal intro, use 640x384.
 

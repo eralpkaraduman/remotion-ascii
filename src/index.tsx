@@ -9,7 +9,7 @@
 // Chrome: the scene is captured with HTML-in-canvas, so any HTML works. Other browsers (preview only): the scene's
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 
@@ -18,10 +18,13 @@ import { createAsciiGl } from "./gl.js";
 
 type Props = { children: React.ReactNode };
 
-// The render script passes the preset grid. Without it (Studio), cells are 8x16 px.
+// The CLI passes its preset grid. Otherwise the "asciiColumns" prop sets the width in cells, default one per 8 px.
+// Cells are twice as tall as wide, like a terminal's, so rows follow from the frame's aspect ratio.
+const Columns = createContext<number | undefined>(undefined);
 const useGrid = () => {
   const { width: W, height: H } = useVideoConfig();
-  return (getInputProps().asciiGrid as [number, number] | undefined) ?? [Math.floor(W / 8), Math.floor(H / 16)];
+  const cols = useContext(Columns) ?? Math.floor(W / 8);
+  return (getInputProps().asciiGrid as [number, number] | undefined) ?? [cols, Math.max(1, Math.round((cols * H) / W / 2))];
 };
 
 /** Replace the canvas content with the glyphs. */
@@ -39,13 +42,16 @@ const drawGlyphs = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCont
   }
 };
 
-/** Schema for the "ascii" checkbox in Studio's props panel. Extend your own with it: mySchema.extend(asciiSchema.shape). */
-export const asciiSchema = z.object({ ascii: z.boolean() });
+/** Schema for Studio's props panel: the "ascii" checkbox and an optional grid width in cells (e.g. 80 for a terminal).
+ *  Extend your own with it: mySchema.extend(asciiSchema.shape). */
+export const asciiSchema = z.object({ ascii: z.boolean(), asciiColumns: z.number().int().min(8).max(400).optional() });
 
 const wrapped = new WeakMap<React.ComponentType<any>, React.FC<any>>();
 /** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component. */
-export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P & { ascii: boolean }> => {
-  if (!wrapped.has(C)) wrapped.set(C, ({ ascii: on, ...props }: { ascii: boolean }) => <Ascii enabled={on}><C {...(props as P)} /></Ascii>);
+export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P & { ascii: boolean; asciiColumns?: number }> => {
+  if (!wrapped.has(C)) wrapped.set(C, ({ ascii: on, asciiColumns, ...props }: { ascii: boolean; asciiColumns?: number }) => (
+    <Columns.Provider value={asciiColumns}><Ascii enabled={on}><C {...(props as P)} /></Ascii></Columns.Provider>
+  ));
   return wrapped.get(C)!;
 };
 
@@ -61,6 +67,8 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
   const { width: W, height: H } = useVideoConfig();
   const [cols, rows] = useGrid();
   const draw = useRef<ReturnType<typeof createAsciiGl> | null>(null);
+  // ponytail: a new grid rebuilds the GPU passes and leaves the old textures to the context; fine for occasional edits.
+  useEffect(() => { draw.current = null; }, [cols, rows]);
   // Scenes like <ThreeCanvas> redraw on every display refresh, which repaints an unchanged frame. Skip a repaint
   // of the same frame and React render that comes within 50 ms; a later one still paints (e.g. a texture loaded).
   const frame = useCurrentFrame();
