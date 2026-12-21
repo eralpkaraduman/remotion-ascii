@@ -112,7 +112,8 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
     // CLI render: convert synchronously and record the .cast frame.
     const out = convert(px, W, H, cols, rows);
     drawGlyphs(ctx, out, W, H, cols, rows);
-    const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi;
+    // No newline after the last row: a terminal exactly as tall as the grid would scroll by one line per frame.
+    const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi.replace(/\r\n$/, "");
     const header = n === 0 ? JSON.stringify({ version: 2, width: cols, height: rows, env: { TERM: "xterm-256color" } }) + "\n" : "";
     return new Promise<void>((resolve) => {
       committed.current = resolve;
