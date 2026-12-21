@@ -9,11 +9,12 @@
 // Chrome: the scene is captured with HTML-in-canvas, so any HTML works. Other browsers (preview only): the scene's
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 
-import { convert, Converted, GLYPHS } from "./convert.js";
+import { AsciiTextItem, convert, Converted, GLYPHS } from "./convert.js";
 import { createAsciiGl } from "./gl.js";
 
 type Props = { children: React.ReactNode };
@@ -55,8 +56,39 @@ export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P &
   return wrapped.get(C)!;
 };
 
-const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
-  !enabled ? <>{children}</> : HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>;
+// <AsciiText> registers its text here (for the .cast) and portals its DOM into `layer`, above the ASCII canvas.
+const Texts = createContext<{ layer: HTMLElement | null; texts: Map<string, AsciiTextItem> } | null>(null);
+
+const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) => {
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const texts = useRef(new Map<string, AsciiTextItem>()).current;
+  const ctx = useMemo(() => ({ layer, texts }), [layer, texts]);
+  if (!enabled) return <>{children}</>;
+  return (
+    <Texts.Provider value={ctx}>
+      {HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>}
+      <AbsoluteFill ref={setLayer} style={{ overflow: "hidden", pointerEvents: "none" }} />
+    </Texts.Provider>
+  );
+};
+
+/** Text placed on the ASCII grid at cell (x, y), written as real characters into the .cast and drawn on black.
+ *  Single-width characters only. Without ASCII it renders as plain text at the same place. */
+export const AsciiText: React.FC<AsciiTextItem> = ({ x, y, text, color }) => {
+  const ctx = useContext(Texts);
+  const id = useId();
+  const [cols, rows] = useGrid();
+  const { width: W, height: H } = useVideoConfig();
+  useLayoutEffect(() => { ctx?.texts.set(id, { x, y, text, color }); });
+  useLayoutEffect(() => () => { ctx?.texts.delete(id); }, [ctx, id]);
+  const cw = W / cols, ch = H / rows;
+  const el = (
+    <div style={{ position: "absolute", left: Math.round(x) * cw, top: Math.round(y) * ch, height: ch, lineHeight: `${ch}px`, font: `bold ${ch * 0.85}px monospace`, whiteSpace: "pre", color: `rgb(${(color ?? [255, 255, 255]).join(",")})`, background: ctx ? "#000" : undefined }}>
+      {[...text].map((c, i) => <span key={i} style={{ display: "inline-block", width: cw, textAlign: "center" }}>{c}</span>)}
+    </div>
+  );
+  return ctx ? (ctx.layer ? createPortal(el, ctx.layer) : null) : el;
+};
 
 const HtmlAscii: React.FC<Props> = ({ children }) =>
   getRemotionEnvironment().isRendering ? <RenderAscii>{children}</RenderAscii> : <PreviewAscii>{children}</PreviewAscii>;
@@ -93,6 +125,7 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
 };
 
 const RenderAscii: React.FC<Props> = ({ children }) => {
+  const texts = useContext(Texts)!.texts;
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const [cols, rows] = useGrid();
@@ -122,7 +155,7 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
     ctx.drawElementImage(elementImage, 0, 0);
     const px = ctx.getImageData(0, 0, W, H).data;
     // CLI render: convert synchronously and record the .cast frame.
-    const out = convert(px, W, H, cols, rows);
+    const out = convert(px, W, H, cols, rows, texts.values());
     drawGlyphs(ctx, out, W, H, cols, rows);
     // No newline after the last row: a terminal exactly as tall as the grid would scroll by one line per frame.
     const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi.replace(/\r\n$/, "");

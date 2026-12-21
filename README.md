@@ -56,6 +56,17 @@ After a render from Studio's render button, run `npx remotion-ascii join <Compos
 
 `--loops N` adds an `-Nx.mp4` copy for platforms that play a video once. Default `--out` is `out/`. The command prints a preview line that checks the window size and runs `asciinema play --loop <file.cast>`. In the player, Space pauses, `.` steps a frame and Ctrl+C quits.
 
+## Text
+
+`<AsciiText>` puts real text on the grid, such as a clock or a label. It is written into the `.cast` as characters, not converted from pixels.
+
+```tsx
+import { AsciiText } from "remotion-ascii";
+<AsciiText x={1} y={1} text=" 06:00 sunrise " color={[255, 220, 120]} />
+```
+
+`x` and `y` are in cells, not pixels. Use single-width characters only. The text sits on black and covers the scene under it. Without ASCII it shows as plain text at the same place.
+
 ## Rules for scenes
 
 The preset overrides width and height, so a scene must hold up at every aspect ratio.

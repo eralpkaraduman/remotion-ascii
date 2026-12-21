@@ -25,13 +25,16 @@
   },
   "peerDependencies": {
     "react": ">=18",
+    "react-dom": ">=18",
     "remotion": ">=4.0.550",
     "zod": ">=4"
   },
   "devDependencies": {
     "@types/react": "^19",
+    "@types/react-dom": "^19.3.0",
     "opentype.js": "^2.0.2",
     "react": "^19",
+    "react-dom": "^19.3.1",
     "remotion": "^4.0.550",
     "typescript": "^5",
     "zod": "^4.6.7"

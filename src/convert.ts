@@ -10,7 +10,7 @@ export const GLYPHS = ATLAS.map(([g]) => g);
 const VECS = new Float64Array(ATLAS.flatMap(([, v]) => v));
 
 export type Converted = {
-  /** Index into GLYPHS per cell, row-major. 0 is a space. */
+  /** Index into GLYPHS per cell, row-major. 0 is a space, and also for cells covered by text. */
   glyph: Uint8Array;
   /** r, g, b per cell (3 bytes each); 0 for spaces. */
   rgb: Uint8Array;
@@ -18,8 +18,11 @@ export type Converted = {
   ansi: string;
 };
 
+/** Text written verbatim into the grid at cell (x, y); color defaults to white. */
+export type AsciiTextItem = { x: number; y: number; text: string; color?: [number, number, number] };
+
 /** RGBA pixels of a W x H image -> cols x rows glyph grid. */
-export const convert = (px: Uint8ClampedArray | Uint8Array, W: number, H: number, cols: number, rows: number): Converted => {
+export const convert = (px: Uint8ClampedArray | Uint8Array, W: number, H: number, cols: number, rows: number, texts?: Iterable<AsciiTextItem>): Converted => {
   const cw = W / cols, ch = H / rows;
   const glyph = new Uint8Array(cols * rows);
   const rgb = new Uint8Array(cols * rows * 3);
@@ -27,10 +30,29 @@ export const convert = (px: Uint8ClampedArray | Uint8Array, W: number, H: number
   // One 32-bit read per pixel (RGBA bytes, little-endian on every browser platform).
   const px32 = px.byteOffset % 4 ? new Uint32Array(px.slice(0, W * H * 4).buffer) : new Uint32Array(px.buffer, px.byteOffset, W * H);
   let s = "";
+  // Text cells: [char, packed color]. Later items win.
+  let over: Map<number, [string, number]> | undefined;
+  if (texts) {
+    over = new Map();
+    for (const t of texts) {
+      const y = Math.round(t.y);
+      if (y < 0 || y >= rows) continue;
+      const [R, G, B] = (t.color ?? [255, 255, 255]).map((v) => Math.max(0, Math.min(255, Math.round(v))));
+      const key = (R << 16) | (G << 8) | B;
+      let x = Math.round(t.x);
+      for (const ch of t.text.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")) { if (x >= 0 && x < cols) over.set(y * cols + x, [ch, key]); x++; }
+    }
+  }
   for (let r = 0; r < rows; r++) {
     let last = -1;
     const y0 = Math.round(r * ch), h = Math.round((r + 1) * ch) - y0;
     for (let c = 0; c < cols; c++) {
+      const tc = over && over.get(r * cols + c);
+      if (tc) {
+        if (tc[0] !== " " && tc[1] !== last) { s += `\x1b[38;2;${tc[1] >> 16};${(tc[1] >> 8) & 255};${tc[1] & 255}m`; last = tc[1]; }
+        s += tc[0];
+        continue;
+      }
       const x0 = Math.round(c * cw), w = Math.round((c + 1) * cw) - x0;
       // Mean brightness per region, and brightness-weighted color, in one pass over the cell.
       v.fill(0);
