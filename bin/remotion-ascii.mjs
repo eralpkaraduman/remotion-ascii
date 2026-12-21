@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Render a composition wrapped in <Ascii> to an asciicast v2 file and, for social presets, an MP4.
-//   npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
+//   npx remotion-ascii <CompositionId> --preset <name> [--cols N] [--loops N] [--out DIR]
 //   npx remotion-ascii join <CompositionId> [--out DIR]   (after a Studio render: join its .cast parts)
 // Run from the Remotion project root.
 import { execFileSync } from "node:child_process";
@@ -24,18 +24,21 @@ const { positionals, values } = parseArgs({
   options: {
     preset: { type: "string", default: "square" },
     loops: { type: "string", default: "1" },
+    cols: { type: "string" },
     out: { type: "string", default: "out" },
   },
 });
 const joinOnly = positionals[0] === "join";
 const id = positionals[joinOnly ? 1 : 0];
-const p = PRESETS[values.preset];
+// --cols N scales the preset's grid to N columns and keeps its shape, e.g. --preset tui --cols 50 is 50x15.
+const base = PRESETS[values.preset], n = parseInt(values.cols, 10);
+const p = base && n > 0 ? { ...base, cols: n, rows: Math.max(1, Math.round((n * base.rows) / base.cols)) } : base;
 if (!id || !p) {
-  console.error(`usage: npx remotion-ascii <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--loops N] [--out DIR]\n       npx remotion-ascii join <CompositionId> [--out DIR]`);
+  console.error(`usage: npx remotion-ascii <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--cols N] [--loops N] [--out DIR]\n       npx remotion-ascii join <CompositionId> [--out DIR]`);
   process.exit(1);
 }
 const loops = Math.max(1, parseInt(values.loops, 10) || 1);
-const name = joinOnly ? id : `${id}-${values.preset}`;
+const name = joinOnly ? id : `${id}-${values.preset}${n > 0 ? `-${n}` : ""}`;
 const [w, h] = p.video ?? [p.cols * 8, p.rows * 16];
 const run = (cmd, args) => execFileSync(cmd, args.map(String), { stdio: "inherit" });
 mkdirSync(values.out, { recursive: true });
