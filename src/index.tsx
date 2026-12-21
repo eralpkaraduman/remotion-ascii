@@ -75,6 +75,8 @@ const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
 /** Text placed on the ASCII grid at cell (x, y), written as real characters into the .cast and drawn on black.
  *  Single-width characters only. Without ASCII it renders as plain text at the same place. */
 export const AsciiText: React.FC<AsciiTextItem> = ({ x, y, text, color }) => {
+  if (color !== undefined && !(Array.isArray(color) && color.length === 3 && color.every(Number.isFinite)))
+    throw new TypeError(`AsciiText color must be [r, g, b] numbers 0-255, got ${JSON.stringify(color)}`);
   const ctx = useContext(Texts);
   const id = useId();
   const [cols, rows] = useGrid();
