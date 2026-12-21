@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Composition, useCurrentFrame, useVideoConfig } from "remotion";
-import { ascii, asciiSchema } from "remotion-ascii";
+import { AbsoluteFill, Composition, useCurrentFrame, useVideoConfig } from "remotion";
+import { ascii, AsciiText, asciiSchema } from "remotion-ascii";
 
 // Beach cycle, a seamless loop. First half: the sun rises from the horizon center, peaks, sets.
 // Second half: the crescent moon rises from the same point, peaks, sets. Everything is a function of t = frame/LOOP.
@@ -24,6 +24,13 @@ const DAY = [[20, 70, 200], [80, 150, 240], [20, 80, 190], [110, 150, 210]];
 const NIGHT = [[0, 0, 0], [0, 0, 0], [2, 4, 14], [8, 8, 14]];
 
 const STARS = Array.from({ length: 60 }, (_, i) => ({ x: ((i * 9301 + 49297) % 233280) / 233280, y: ((i * 4637 + 1237) % 1000) / 1000, p: i % 5 }));
+
+// Clock: t=0 is sunrise 06:00, sun peak 12:00, sunset 18:00, moon peak 00:00. Shown in 10-minute ticks.
+const clock = (f: number) => {
+  const m = Math.floor(((6 * 60 + (f / LOOP) * 24 * 60) % 1440) / 10) * 10, hr = Math.floor(m / 60);
+  const label = hr < 1 ? "midnight" : hr < 6 ? "night" : hr < 7 ? "sunrise" : hr < 11 ? "morning" : hr < 14 ? "noon" : hr < 18 ? "afternoon" : hr < 19 ? "sunset" : hr < 23 ? "evening" : "midnight";
+  return ` ${String(hr).padStart(2, "0")}:${String(m % 60).padStart(2, "0")} ${label} `;
+};
 
 const Beach: React.FC = () => {
   const f = useCurrentFrame();
@@ -107,5 +114,10 @@ const Beach: React.FC = () => {
     for (let x = 0; x <= w; x += 8) ctx.lineTo(x, edge(x));
     ctx.stroke();
   }, [f, w, h]);
-  return <canvas ref={ref} width={w} height={h} style={{ width: "100%", height: "100%" }} />;
+  return (
+    <AbsoluteFill>
+      <canvas ref={ref} width={w} height={h} style={{ width: "100%", height: "100%" }} />
+      <AsciiText x={1} y={1} text={clock(f)} color={[255, 220, 120]} />
+    </AbsoluteFill>
+  );
 };
