@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AbsoluteFill, Composition, useCurrentFrame, useVideoConfig } from "remotion";
-import { ascii, AsciiText, asciiSchema } from "remotion-ascii";
+import { ascii, AsciiText, asciiSchema, useAsciiOptions } from "remotion-ascii";
 
 // Beach cycle, a seamless loop. First half: the sun rises from the horizon center, peaks, sets.
 // Second half: the crescent moon rises from the same point, peaks, sets. Everything is a function of t = frame/LOOP.
@@ -10,6 +10,7 @@ const W = 768, H = 432; // 16:9, matches the landscape preset grid shape
 export const BeachComposition = () => (
   <Composition id="Beach" component={ascii(Beach)} schema={asciiSchema} defaultProps={{
     ascii: true,
+    asciiColors: "truecolor",
     asciiColumns: 96,
   }} durationInFrames={LOOP} fps={30} width={W} height={H} />
 );
@@ -35,6 +36,7 @@ const clock = (f: number) => {
 const Beach: React.FC = () => {
   const f = useCurrentFrame();
   const { width: w, height: h } = useVideoConfig();
+  const { background } = useAsciiOptions();
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
@@ -117,7 +119,7 @@ const Beach: React.FC = () => {
   return (
     <AbsoluteFill>
       <canvas ref={ref} width={w} height={h} style={{ width: "100%", height: "100%" }} />
-      <AsciiText x={1} y={1} text={clock(f)} color={[255, 220, 120]} />
+      <AsciiText x={1} y={1} text={clock(f)} color={background[1] < 128 ? [255, 220, 120] : [170, 80, 0]} />
     </AbsoluteFill>
   );
 };

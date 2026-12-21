@@ -14,6 +14,7 @@ const FLOWER_RADIUS = 2.4; // fits the height; shrinks on tall presets so it fit
 export const CumaComposition = () => (
   <Composition id="Cuma" component={ascii(Cuma)} schema={asciiSchema} defaultProps={{
     ascii: true,
+    asciiColors: "truecolor",
   }} durationInFrames={WORDS.length * WORD_FRAMES} fps={30} width={960} height={960} />
 );
 

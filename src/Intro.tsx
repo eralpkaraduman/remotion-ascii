@@ -12,6 +12,7 @@ const LOOP = 150; // frames: one full turn, so the last frame meets the first
 export const IntroComposition = () => (
   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{
     ascii: true,
+    asciiColors: "truecolor",
     asciiColumns: 54,
   }} durationInFrames={LOOP} fps={30} width={384} height={384} />
 );
