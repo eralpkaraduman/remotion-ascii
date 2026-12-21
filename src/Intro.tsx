@@ -29,13 +29,13 @@ const Intro: React.FC = () => {
   }, [handle]);
   return (
     <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 6.4], fov: 45 }} style={{ background: "#000" }}>
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[2, 3, 5]} intensity={1.6} />
-      <pointLight position={[-7 + 14 * t, 3.5 - 7 * t, 4]} intensity={35 * glow} distance={9} decay={2} />
+      <ambientLight intensity={0.15} />
+      <directionalLight position={[2, 3, 5]} intensity={0.4} />
+      <pointLight position={[-7 + 14 * t, 3.5 - 7 * t, 4]} intensity={25 * glow} distance={9} decay={2} />
       <mesh rotation={[0.35, t * 2 * Math.PI, 0]}>
         <sphereGeometry args={[2.6, 64, 32]} />
         {/* The map also glows on its own: dark oceans would vanish in ASCII under light alone. */}
-        {map && <meshStandardMaterial map={map} emissiveMap={map} emissive="#fff" emissiveIntensity={0.9} roughness={0.8} />}
+        {map && <meshStandardMaterial map={map} emissiveMap={map} emissive="#fff" emissiveIntensity={1.1} roughness={0.8} />}
       </mesh>
     </ThreeCanvas>
   );
