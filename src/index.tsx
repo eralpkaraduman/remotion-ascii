@@ -9,7 +9,7 @@
 // Chrome: the scene is captured with HTML-in-canvas, so any HTML works. Other browsers (preview only): the scene's
 // <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
 // this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 
@@ -102,6 +102,18 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
   frameRef.current = frame;
   // Resolve onPaint only after the <Artifact> for this frame is in the tree, so the render captures it.
   useEffect(() => { committed.current?.(); committed.current = null; }, [line]);
+  // A paint can capture the scene before it has drawn the new frame (e.g. <ThreeCanvas> draws in an effect), and the
+  // screenshot can be taken before the repaint. Hold the frame for three animation frames and until a paint has been
+  // recorded; later paints of this frame still replace the line, so the last (settled) one wins.
+  const settle = useRef({ painted: false, ready: false, release: () => {} });
+  useLayoutEffect(() => {
+    const handle = delayRender("remotion-ascii: waiting for the scene to settle");
+    let done = false;
+    const s = { painted: false, ready: false, release: () => { if (!done && s.painted && s.ready) { done = true; continueRender(handle); } } };
+    settle.current = s;
+    let id = requestAnimationFrame(() => (id = requestAnimationFrame(() => (id = requestAnimationFrame(() => { s.ready = true; s.release(); })))));
+    return () => { cancelAnimationFrame(id); if (!done) { done = true; continueRender(handle); } };
+  }, [frame]);
 
   const onPaint: HtmlInCanvasOnPaint = async ({ canvas, elementImage }) => {
     const n = frameRef.current;
@@ -116,7 +128,7 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
     const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi.replace(/\r\n$/, "");
     const header = n === 0 ? JSON.stringify({ version: 2, width: cols, height: rows, env: { TERM: "xterm-256color" } }) + "\n" : "";
     return new Promise<void>((resolve) => {
-      committed.current = resolve;
+      committed.current = () => { resolve(); settle.current.painted = true; settle.current.release(); };
       setLine({ frame: n, text: header + JSON.stringify([+(n / fps).toFixed(6), "o", s]) + "\n" });
     });
   };
