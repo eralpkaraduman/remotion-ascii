@@ -1,41 +1,41 @@
 import { ThreeCanvas } from "@remotion/three";
-import { Composition, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { useEffect, useState } from "react";
+import { Composition, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { SRGBColorSpace, Texture, TextureLoader } from "three";
 import { ascii, asciiSchema } from "remotion-ascii";
 
-// CLI intro: a dim spinning sphere. A band of light sweeps diagonally across it and leaves it lit.
-// 640x384 is 80x24 terminal cells of 8x16 px. Small compositions preview faster: capture cost follows pixel count.
-const SWEEP = 24; // frames for the band to cross
-const HOLD = 12;
+// CLI intro, a seamless loop: a spinning Earth with a band of light sweeping diagonally across it.
+// The frame is square and the globe fills it. In terminal cells (twice as tall as wide) that is 2:1, e.g. 30x15.
+// Texture: earth_atmos_2048.jpg from the three.js examples (MIT).
+const LOOP = 150; // frames: one full turn, so the last frame meets the first
 
 export const IntroComposition = () => (
   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{
     ascii: true,
-    asciiColumns: 80,
-  }} durationInFrames={SWEEP + HOLD} fps={30} width={640} height={384} />
+    asciiColumns: 30,
+  }} durationInFrames={LOOP} fps={30} width={384} height={384} />
 );
 
 const Intro: React.FC = () => {
   const f = useCurrentFrame();
   const { width, height } = useVideoConfig();
-  const p = Math.min(1, f / SWEEP);
-  // The light travels from top left to bottom right, in front of the sphere.
-  const lx = interpolate(p, [0, 1], [-7, 7]);
-  const ly = interpolate(p, [0, 1], [3.5, -3.5]);
+  const t = f / LOOP;
+  // The light travels from top left to bottom right and fades in and out, so the wrap back is invisible.
+  const glow = Math.sin(Math.PI * t) ** 2;
+  const [map, setMap] = useState<Texture | null>(null);
+  const [handle] = useState(() => delayRender("earth texture"));
+  useEffect(() => {
+    new TextureLoader().load(staticFile("earth.jpg"), (tex) => { tex.colorSpace = SRGBColorSpace; setMap(tex); continueRender(handle); });
+  }, [handle]);
   return (
-    <ThreeCanvas
-      width={width}
-      height={height}
-      camera={{ position: [0, 0, 8], fov: 45 }}
-      style={{ background: "#000" }}
-    >
-      {/* The unlit sphere sits at low light; the sweep raises it to full. */}
-      <ambientLight intensity={interpolate(p, [0, 1], [0.08, 0.5])} />
-      <directionalLight position={[2, 3, 5]} intensity={interpolate(p, [0, 1], [0.1, 1.6])} />
-      <pointLight position={[lx, ly, 4]} intensity={p < 1 ? 80 : 0} distance={8} decay={2} />
-      {/* Low-poly faces make the spin visible in ASCII. */}
-      <mesh rotation={[0.35, f * 0.12, 0.2]}>
-        <sphereGeometry args={[2.6, 14, 10]} />
-        <meshStandardMaterial color="#4ade80" roughness={0.4} flatShading />
+    <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 6.4], fov: 45 }} style={{ background: "#000" }}>
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[2, 3, 5]} intensity={1.6} />
+      <pointLight position={[-7 + 14 * t, 3.5 - 7 * t, 4]} intensity={35 * glow} distance={9} decay={2} />
+      <mesh rotation={[0.35, t * 2 * Math.PI, 0]}>
+        <sphereGeometry args={[2.6, 64, 32]} />
+        {/* The map also glows on its own: dark oceans would vanish in ASCII under light alone. */}
+        {map && <meshStandardMaterial map={map} emissiveMap={map} emissive="#fff" emissiveIntensity={0.9} roughness={0.8} />}
       </mesh>
     </ThreeCanvas>
   );
