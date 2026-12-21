@@ -1,7 +1,7 @@
 ---
 name: remotion-best-practices
 description: Router for all Remotion skills
-version: 4.0.547
+version: 4.0.550
 ---
 
 ## Preserve user changes
@@ -46,7 +46,7 @@ New markup is editable in Studio by default. When writing or restructuring marku
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.
 
-### If you are using Cursor
+### If you are using Grok Build
 
 Run Studio without `--no-open` so it opens the browser automatically:
 
@@ -112,8 +112,14 @@ To find and read current Remotion documentation, load [Remotion Docs](./remotion
 
 ## Licensing
 
-For Remotion license information, FAQs, terms, or buying a license, load [Remotion License](./remotion-license/REFERENCE.md).
+For Remotion license information, FAQs, terms, checkout, or project team management, load [Remotion License](./remotion-license/REFERENCE.md).
 
 ## Upgrading
 
 To upgrade Remotion, related packages, compatible Mediabunny packages, and installed Remotion Agent Skills, load [Remotion Upgrade](./remotion-upgrade/REFERENCE.md).
+
+## Deploy Remotion Studio
+
+When the user asks to host Remotion Studio or share it via a URL, run `bunx remotion bundle` (`npx remotion bundle` for npm) from the project root. Publish the resulting `build/` directory to a static host.
+
+For Vercel, Netlify, or GitHub Pages setup, see [Deploy Remotion Studio as a static site](https://www.remotion.dev/docs/studio/deploy-static).
