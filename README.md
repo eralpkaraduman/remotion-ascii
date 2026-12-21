@@ -28,7 +28,7 @@ Wrap the scene with `ascii()` and add `asciiSchema` where the composition is reg
 import { Composition } from "remotion";
 import { ascii, asciiSchema } from "remotion-ascii";
 
-<Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true }} width={1280} height={768} fps={30} durationInFrames={90} />
+<Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true, asciiColors: "truecolor" }} width={1280} height={768} fps={30} durationInFrames={90} />
 ```
 
 Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. With your own schema, use `mySchema.extend(asciiSchema.shape)`. Write `defaultProps` inline so Studio can save changes to it. Add `asciiColumns: 80` to `defaultProps` to set the grid width in cells. Studio then shows it as a number field. Rows follow from the frame's shape, with cells twice as tall as wide. Without it, each cell is 8x16 px. The CLI presets set their own grid.
@@ -73,7 +73,16 @@ import { AsciiText } from "remotion-ascii";
 
 `asciiBackground: [255, 255, 255]` in `defaultProps` sets the scene's background, default black. Pixels that differ from it become glyphs, and the ASCII is drawn on it. `asciiColors` picks the terminal color mode: `"truecolor"` (default), `"256"`, `"16"` or `"none"`. The modes `256` and `16` snap each cell to the nearest xterm color and skip colors too close to the background. `none` writes no color escapes, only black or white text by background.
 
-The CLI flags `--bg 255,255,255` and `--colors 16` override both. The `.cast` header carries the background as an asciicast theme, so players draw it.
+The CLI flags `--bg 255,255,255` and `--colors 16` override both. The `.cast` header carries the background as an asciicast theme, so players draw it. Each flag also adds a suffix to the file name, for example `Intro-square-16-bgffffff.cast`.
+
+`16` is a compatibility mode for limited terminals. Muted colors turn grey in it, so prefer `truecolor` or `256`.
+
+Scenes are not inverted for a light background. Read the options in the scene and pick colors that suit them:
+
+```tsx
+const { background, colors } = useAsciiOptions();
+const label: [number, number, number] = background[1] < 128 ? [255, 220, 120] : [170, 80, 0];
+```
 
 ## Rules for scenes
 

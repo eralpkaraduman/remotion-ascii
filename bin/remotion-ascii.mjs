@@ -47,6 +47,8 @@ Options:
   --out DIR      Output directory (default: out).
   -h, --help     Show this help.
 
+Files are named <CompositionId>-<preset>, plus -<cols>, -<colors> and -bg<hex> for the flags you pass.
+
 Presets:
 ${Object.entries(PRESETS).map(([k, v]) => `  ${k.padEnd(10)} ${v.cols}x${v.rows} cells, ${v.video ? `${v.video.join("x")} MP4 and .cast` : ".cast only"}`).join("\n")}`;
 if (values.help) { console.log(usage); process.exit(0); }
@@ -65,7 +67,9 @@ if (values.bg !== undefined && !(/^\d{1,3},\d{1,3},\d{1,3}$/.test(values.bg) && 
 if (values.colors !== undefined && !["truecolor", "256", "16", "none"].includes(values.colors))
   fail(`--colors must be truecolor, 256, 16 or none. Got "${values.colors}".`);
 const loops = Math.max(1, parseInt(values.loops, 10) || 1);
-const name = joinOnly ? id : `${id}-${values.preset}${n > 0 ? `-${n}` : ""}`;
+// A flag that changes the look also changes the name, so modes do not overwrite each other.
+const mode = (values.colors ? `-${values.colors}` : "") + (values.bg ? `-bg${values.bg.split(",").map((v) => (+v).toString(16).padStart(2, "0")).join("")}` : "");
+const name = joinOnly ? id : `${id}-${values.preset}${n > 0 ? `-${n}` : ""}${mode}`;
 const [w, h] = p.video ?? [p.cols * 8, p.rows * 16];
 const run = (cmd, args) => execFileSync(cmd, args.map(String), { stdio: "inherit" });
 mkdirSync(values.out, { recursive: true });

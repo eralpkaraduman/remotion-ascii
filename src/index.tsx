@@ -75,6 +75,22 @@ export type AsciiProps = {
   asciiColors?: AsciiColors;
 };
 
+/** The background and color mode a scene is drawn with, from {@link useAsciiOptions}. */
+export type AsciiOptions = {
+  /** Background color as [r, g, b], each 0 to 255. */
+  background: [number, number, number];
+  /** Terminal color mode. */
+  colors: AsciiColors;
+};
+
+/** Reads the background and color mode in use, after CLI overrides, so a scene can pick colors that suit them.
+ *  Scenes are never inverted automatically. Call it inside a component wrapped with {@link ascii}; elsewhere it returns the defaults.
+ *  @returns The current options. */
+export const useAsciiOptions = (): AsciiOptions => {
+  const { bg, colors } = useContext(Opts);
+  return { background: bg, colors };
+};
+
 const wrapped = new WeakMap<React.ComponentType<any>, React.FC<any>>();
 /** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component.
  *  @param C The scene component to wrap.

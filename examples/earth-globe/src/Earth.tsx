@@ -38,6 +38,7 @@ const addMoonShadow = (sh: WebGLProgramParametersWithUniforms) => {
 export const EarthComposition = () => (
   <Composition id="Earth" component={ascii(Earth)} schema={asciiSchema} defaultProps={{
     ascii: true,
+    asciiColors: "truecolor",
     asciiColumns: 54,
   }} durationInFrames={LOOP} fps={30} width={384} height={384} />
 );
