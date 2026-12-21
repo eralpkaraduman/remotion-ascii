@@ -19,6 +19,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci # builds dist (prepare)
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg # for the GIF step
       - name: Render
         working-directory: examples/earth-globe
         run: |

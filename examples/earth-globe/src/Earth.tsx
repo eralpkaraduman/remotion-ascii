@@ -16,7 +16,8 @@ const LIGHT = new Vector3(0.5, 0.3, 1).normalize(); // toward the sun, from behi
 // Moon position at loop phase t: one orbit per loop, so t=1 equals t=0. Tilted orbit, so it crosses in front of the disk.
 const moonAt = (t: number) => {
   const a = t * 2 * Math.PI;
-  return new Vector3(ORBIT_R * Math.cos(a), -0.9 * Math.sin(a), ORBIT_R * Math.sin(a));
+  // y is -0.9 in front (the eclipse crosses the lower half) and 4.3 behind, so the Moon peeks over the top on the far side.
+  return new Vector3(ORBIT_R * Math.cos(a), 1.7 - 2.6 * Math.sin(a), ORBIT_R * Math.sin(a));
 };
 
 // Analytic eclipse on the unlit Earth: darken fragments whose ray toward the sun passes through the Moon.
