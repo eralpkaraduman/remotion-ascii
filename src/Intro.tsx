@@ -42,7 +42,7 @@ const Intro: React.FC = () => {
     img.src = staticFile("earth.jpg");
   }, [handle]);
   return (
-    <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 6.4], fov: 45 }} style={{ background: "#000" }}>
+    <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 7.4], fov: 45 }} style={{ background: "#000" }}>
       <mesh rotation={[0.35, t * 2 * Math.PI, 0]}>
         <sphereGeometry args={[2.6, 64, 32]} />
         {/* Unlit: shading darkens half the globe and hides the texture's color contrast in ASCII. */}
