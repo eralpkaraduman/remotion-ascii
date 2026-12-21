@@ -38,3 +38,15 @@ jobs:
           npm i --no-audit --no-fund "$GITHUB_WORKSPACE"/remotion-ascii-*.tgz remotion react zod
           for f in index.js convert.js atlas.js gl.js index.d.ts; do test -f node_modules/remotion-ascii/dist/$f || { echo "missing dist/$f"; exit 1; }; done
           node --input-type=module -e "import('./node_modules/remotion-ascii/dist/convert.js').then((m) => { if (m.GLYPHS.length !== 35) throw new Error('bad atlas'); console.log('ok', m.GLYPHS.length, 'glyphs'); })"
+
+  # Fails on any undocumented export or broken {@link}; the CLI page is regenerated from --help.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run docs

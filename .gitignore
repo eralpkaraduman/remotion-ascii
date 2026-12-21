@@ -3,3 +3,5 @@ node_modules
 examples/ratatui-cast/target
 dist
 src/atlas.ts
+docs
+docs-site

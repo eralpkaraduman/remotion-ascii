@@ -1,0 +1,30 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/index.tsx"
+  ],
+  "out": "docs-site",
+  "name": "remotion-ascii",
+  "readme": "README.md",
+  "projectDocuments": [
+    "docs/cli.md"
+  ],
+  "treatWarningsAsErrors": true,
+  "validation": {
+    "notExported": true,
+    "invalidLink": true,
+    "notDocumented": true
+  },
+  "requiredToBeDocumented": [
+    "Function",
+    "Variable",
+    "TypeAlias",
+    "Interface",
+    "Property",
+    "Parameter"
+  ],
+  "intentionallyNotDocumented": [
+    "index.asciiSchema.__type.ascii",
+    "index.asciiSchema.__type.asciiColumns"
+  ]
+}

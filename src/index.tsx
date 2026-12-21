@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 
-import { AsciiTextItem, convert, Converted, GLYPHS } from "./convert.js";
+import { type AsciiTextItem, convert, Converted, GLYPHS } from "./convert.js";
 import { createAsciiGl } from "./gl.js";
 
 type Props = { children: React.ReactNode };
@@ -43,14 +43,26 @@ const drawGlyphs = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingCont
   }
 };
 
-/** Schema for Studio's props panel: the "ascii" checkbox and an optional grid width in cells (e.g. 80 for a terminal).
- *  Extend your own with it: mySchema.extend(asciiSchema.shape). */
+/** Zod schema for Studio's props panel, matching {@link AsciiProps}: the "ascii" checkbox and an optional grid width
+ *  in cells (e.g. 80 for a terminal). Extend your own with it: mySchema.extend(asciiSchema.shape). */
 export const asciiSchema = z.object({ ascii: z.boolean(), asciiColumns: z.number().int().min(8).max(400).optional() });
 
+export type { AsciiTextItem };
+
+/** Props that {@link ascii} adds to the wrapped scene. */
+export type AsciiProps = {
+  /** Draw the scene as ASCII. False shows the scene unchanged. */
+  ascii: boolean;
+  /** Grid width in cells, 8 to 400. Defaults to one cell per 8 px of frame width. The CLI's preset grid overrides it. */
+  asciiColumns?: number;
+};
+
 const wrapped = new WeakMap<React.ComponentType<any>, React.FC<any>>();
-/** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component. */
-export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P & { ascii: boolean; asciiColumns?: number }> => {
-  if (!wrapped.has(C)) wrapped.set(C, ({ ascii: on, asciiColumns, ...props }: { ascii: boolean; asciiColumns?: number }) => (
+/** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component.
+ *  @param C The scene component to wrap.
+ *  @returns The wrapper, which takes the scene's props plus {@link AsciiProps}. */
+export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P & AsciiProps> => {
+  if (!wrapped.has(C)) wrapped.set(C, ({ ascii: on, asciiColumns, ...props }: AsciiProps) => (
     <Columns.Provider value={asciiColumns}><Ascii enabled={on}><C {...(props as P)} /></Ascii></Columns.Provider>
   ));
   return wrapped.get(C)!;

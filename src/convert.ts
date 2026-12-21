@@ -19,7 +19,16 @@ export type Converted = {
 };
 
 /** Text written verbatim into the grid at cell (x, y); color defaults to white. */
-export type AsciiTextItem = { x: number; y: number; text: string; color?: [number, number, number] };
+export type AsciiTextItem = {
+  /** Column of the first character, counted from 0 at the left. Rounded to a whole cell. */
+  x: number;
+  /** Row, counted from 0 at the top. Rounded to a whole cell. */
+  y: number;
+  /** The characters to write. Single-width characters only. */
+  text: string;
+  /** Text color as [r, g, b], each 0 to 255. Any other form throws a TypeError. */
+  color?: [number, number, number];
+};
 
 /** RGBA pixels of a W x H image -> cols x rows glyph grid. */
 export const convert = (px: Uint8ClampedArray | Uint8Array, W: number, H: number, cols: number, rows: number, texts?: Iterable<AsciiTextItem>): Converted => {

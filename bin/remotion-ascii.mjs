@@ -26,15 +26,33 @@ const { positionals, values } = parseArgs({
     loops: { type: "string", default: "1" },
     cols: { type: "string" },
     out: { type: "string", default: "out" },
+    help: { type: "boolean", short: "h" },
   },
 });
+const usage = `Usage:
+  npx remotion-ascii <CompositionId> [--preset NAME] [--cols N] [--loops N] [--out DIR]
+  npx remotion-ascii join <CompositionId> [--out DIR]
+
+Renders a composition wrapped with ascii() to an asciicast v2 .cast and, for video presets, an MP4.
+"join" joins the .cast parts left by a Studio render. Run it from the Remotion project root.
+
+Options:
+  --preset NAME  Grid and output size (default: square). See Presets.
+  --cols N       Scale the preset's grid to N columns, keeping its shape.
+  --loops N      Also write an MP4 that repeats the video N times (default: 1).
+  --out DIR      Output directory (default: out).
+  -h, --help     Show this help.
+
+Presets:
+${Object.entries(PRESETS).map(([k, v]) => `  ${k.padEnd(10)} ${v.cols}x${v.rows} cells, ${v.video ? `${v.video.join("x")} MP4 and .cast` : ".cast only"}`).join("\n")}`;
+if (values.help) { console.log(usage); process.exit(0); }
 const joinOnly = positionals[0] === "join";
 const id = positionals[joinOnly ? 1 : 0];
 // --cols N scales the preset's grid to N columns and keeps its shape, e.g. --preset tui --cols 50 is 50x15.
 const base = PRESETS[values.preset], n = parseInt(values.cols, 10);
 const p = base && n > 0 ? { ...base, cols: n, rows: Math.max(1, Math.round((n * base.rows) / base.cols)) } : base;
 if (!id || !p) {
-  console.error(`usage: npx remotion-ascii <CompositionId> --preset ${Object.keys(PRESETS).join("|")} [--cols N] [--loops N] [--out DIR]\n       npx remotion-ascii join <CompositionId> [--out DIR]`);
+  console.error(usage);
   process.exit(1);
 }
 const loops = Math.max(1, parseInt(values.loops, 10) || 1);
