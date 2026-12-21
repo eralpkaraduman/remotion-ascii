@@ -1,9 +1,5 @@
 # remotion-ascii
 
-![Spinning ASCII Earth](examples/earth-globe/earth.gif)
-
-The [Earth globe template](examples/earth-globe) made this loop.
-
 Render any Remotion composition as ASCII. `ascii()` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
 
 - Remotion Studio shows the ASCII live while you edit.

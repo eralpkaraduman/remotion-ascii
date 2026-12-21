@@ -2,8 +2,6 @@
 
 A seamless 5-second loop of a spinning, textured Earth, drawn as ASCII. It makes a CLI intro animation.
 
-![Spinning ASCII Earth](earth.gif)
-
 To watch the real cast in your terminal (54x27 or larger): `asciinema play --loop earth.cast`.
 
 ## Use it
