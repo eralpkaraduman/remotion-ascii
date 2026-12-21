@@ -2,15 +2,19 @@
 
 A seamless 5-second loop of a spinning, textured Earth, drawn as ASCII. It makes a CLI intro animation.
 
+![Spinning ASCII Earth](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/earth.gif)
+
 To watch the real cast in your terminal (54x27 or larger): `asciinema play --loop earth.cast`.
 
 ## Use it
 
 1. Install the dependencies in your Remotion project: `npm i remotion-ascii @remotion/three three @react-three/fiber zod`.
-2. Copy `Earth.tsx` into `src/` and `public/earth.jpg` into `public/`.
+2. Copy `src/Earth.tsx` into your `src/` and `public/earth.jpg` into your `public/`.
 3. Register it in your root: render `<EarthComposition />` inside your `<>...</>` of compositions.
 4. Preview in Studio. Change `asciiColumns` in the props panel to resize the grid.
 5. Render a cast: `npx remotion-ascii Earth --preset square --cols 54`.
+
+To run this folder as its own project: `npm install`, then `npm run studio`, or `npm run gif` for `earth.gif` (needs ffmpeg). The GIF renders the scene at 1080x1080: the converter matches glyph shapes in scene pixels, so a 384 px render picks worse glyphs. CI runs `npm run gif` and uploads the result to the `earth-gif` release.
 
 The `square` preset keeps the grid at 2:1 (54x27), so the globe stays round in a terminal. For a standard 80x24 terminal, use `--cols 48`.
 
