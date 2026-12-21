@@ -18,7 +18,7 @@
   ],
   "scripts": {
     "build": "npm run atlas && tsc",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
     "atlas": "node scripts/atlas.mjs",
     "pretest": "npm run build",
     "prepare": "npm run build",
