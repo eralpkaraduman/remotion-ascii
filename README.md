@@ -18,6 +18,19 @@ Render any Remotion composition as ASCII. `ascii()` redraws a scene as glyphs, p
 npm i github:eralpkaraduman/remotion-ascii
 ```
 
+Releases are also on the GitHub npm registry. GitHub asks for a token with `read:packages` there, even for public packages. Add this to the project's `.npmrc`:
+
+```ini
+@eralpkaraduman:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+Then install it under its short name, so imports and `npx remotion-ascii` stay the same:
+
+```sh
+npm i remotion-ascii@npm:@eralpkaraduman/remotion-ascii
+```
+
 It needs Remotion 4.0.550 or later and zod 4 (`npx remotion add zod`). Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
 
 ## Use

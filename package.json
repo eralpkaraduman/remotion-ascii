@@ -2,6 +2,20 @@
   "name": "remotion-ascii",
   "version": "0.1.0",
   "description": "Render any Remotion composition as ASCII: live in Studio, as an MP4, and as an asciicast (.cast) for terminals and TUI apps.",
+  "keywords": [
+    "remotion",
+    "ascii",
+    "asciicast",
+    "asciinema",
+    "terminal",
+    "cli"
+  ],
+  "homepage": "https://eralpkaraduman.github.io/remotion-ascii/",
+  "bugs": "https://github.com/eralpkaraduman/remotion-ascii/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eralpkaraduman/remotion-ascii.git"
+  },
   "type": "module",
   "exports": {
     ".": {
