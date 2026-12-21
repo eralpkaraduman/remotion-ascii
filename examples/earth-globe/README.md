@@ -24,6 +24,7 @@ The `square` preset keeps the grid at 2:1 (54x27), so the globe stays round in a
 - The texture's dark tones are lifted when it loads, land more than ocean. Dark cells would otherwise turn blank.
 - One loop is one full turn, so the last frame meets the first.
 - The north pole tilts toward the camera, so Europe shows.
+- A tidally locked Moon orbits once per loop. Its shadow is computed in the Earth shader, so it blanks cells only inside the eclipse.
 
 ## Texture
 
