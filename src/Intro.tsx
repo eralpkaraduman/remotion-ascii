@@ -5,14 +5,14 @@ import { CanvasTexture, SRGBColorSpace, Texture } from "three";
 import { ascii, asciiSchema } from "remotion-ascii";
 
 // CLI intro, a seamless loop: a spinning Earth, unlit so the texture keeps its full detail.
-// The frame is square and the globe fills it. In terminal cells (twice as tall as wide) that is 2:1, e.g. 48x24, which fits an 80x24 terminal.
+// The frame is square and the globe fills it. In terminal cells (twice as tall as wide) that is 2:1, e.g. 54x27.
 // Texture: earth_day_4096.jpg from the three.js examples, scaled to 2048x1024.
 const LOOP = 150; // frames: one full turn, so the last frame meets the first
 
 export const IntroComposition = () => (
   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{
     ascii: true,
-    asciiColumns: 48,
+    asciiColumns: 54,
   }} durationInFrames={LOOP} fps={30} width={384} height={384} />
 );
 
