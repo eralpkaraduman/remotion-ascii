@@ -4,15 +4,15 @@ import { Composition, continueRender, delayRender, staticFile, useCurrentFrame, 
 import { CanvasTexture, SRGBColorSpace, Texture } from "three";
 import { ascii, asciiSchema } from "remotion-ascii";
 
-// CLI intro, a seamless loop: a spinning Earth with a band of light sweeping diagonally across it.
-// The frame is square and the globe fills it. In terminal cells (twice as tall as wide) that is 2:1, e.g. 50x25.
+// CLI intro, a seamless loop: a spinning Earth, unlit so the texture keeps its full detail.
+// The frame is square and the globe fills it. In terminal cells (twice as tall as wide) that is 2:1, e.g. 48x24, which fits an 80x24 terminal.
 // Texture: earth_atmos_2048.jpg from the three.js examples (MIT).
 const LOOP = 150; // frames: one full turn, so the last frame meets the first
 
 export const IntroComposition = () => (
   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{
     ascii: true,
-    asciiColumns: 50,
+    asciiColumns: 48,
   }} durationInFrames={LOOP} fps={30} width={384} height={384} />
 );
 
@@ -20,8 +20,6 @@ const Intro: React.FC = () => {
   const f = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const t = f / LOOP;
-  // The light travels from top left to bottom right and fades in and out, so the wrap back is invisible.
-  const glow = Math.sin(Math.PI * t) ** 2;
   const [map, setMap] = useState<Texture | null>(null);
   const [handle] = useState(() => delayRender("earth texture"));
   useEffect(() => {
@@ -45,13 +43,10 @@ const Intro: React.FC = () => {
   }, [handle]);
   return (
     <ThreeCanvas width={width} height={height} camera={{ position: [0, 0, 6.4], fov: 45 }} style={{ background: "#000" }}>
-      <ambientLight intensity={0.05} />
-      <directionalLight position={[2, 3, 5]} intensity={0.25} />
-      <pointLight position={[-7 + 14 * t, 3.5 - 7 * t, 4]} intensity={12 * glow} distance={9} decay={2} />
       <mesh rotation={[0.35, t * 2 * Math.PI, 0]}>
         <sphereGeometry args={[2.6, 64, 32]} />
-        {/* The map also glows on its own: dark oceans would vanish in ASCII under light alone. */}
-        {map && <meshStandardMaterial map={map} emissiveMap={map} emissive="#fff" emissiveIntensity={0.5} roughness={0.8} />}
+        {/* Unlit: shading darkens half the globe and hides the texture's color contrast in ASCII. */}
+        {map && <meshBasicMaterial map={map} />}
       </mesh>
     </ThreeCanvas>
   );
