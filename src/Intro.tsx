@@ -6,7 +6,7 @@ import { ascii, asciiSchema } from "remotion-ascii";
 
 // CLI intro, a seamless loop: a spinning Earth, unlit so the texture keeps its full detail.
 // The frame is square and the globe fills it. In terminal cells (twice as tall as wide) that is 2:1, e.g. 48x24, which fits an 80x24 terminal.
-// Texture: earth_atmos_2048.jpg from the three.js examples (MIT).
+// Texture: earth_day_4096.jpg from the three.js examples, scaled to 2048x1024.
 const LOOP = 150; // frames: one full turn, so the last frame meets the first
 
 export const IntroComposition = () => (
@@ -23,7 +23,7 @@ const Intro: React.FC = () => {
   const [map, setMap] = useState<Texture | null>(null);
   const [handle] = useState(() => delayRender("earth texture"));
   useEffect(() => {
-    // Lift the dark tones (gamma 0.5): the oceans are near black, and dark cells become blank in ASCII.
+    // Lift the dark tones: dark cells become blank in ASCII.
     const img = new Image();
     img.onload = () => {
       const c = document.createElement("canvas");
@@ -31,8 +31,14 @@ const Intro: React.FC = () => {
       const ctx = c.getContext("2d")!;
       ctx.drawImage(img, 0, 0);
       const d = ctx.getImageData(0, 0, c.width, c.height);
-      const lut = Array.from({ length: 256 }, (_, i) => Math.round(255 * Math.sqrt(i / 255)));
-      for (let i = 0; i < d.data.length; i++) if (i % 4 !== 3) d.data[i] = lut[d.data[i]];
+      // Land gets a stronger lift than ocean, so it draws with denser glyphs than the sea around it.
+      const lift = (g: number) => Array.from({ length: 256 }, (_, i) => Math.round(255 * (i / 255) ** g));
+      const land = lift(0.5), sea = lift(0.8);
+      const px = d.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const lut = px[i + 2] > px[i + 1] + 15 && px[i + 2] > px[i] + 30 ? sea : land; // blue-dominant = ocean
+        px[i] = lut[px[i]]; px[i + 1] = lut[px[i + 1]]; px[i + 2] = lut[px[i + 2]];
+      }
       ctx.putImageData(d, 0, 0);
       const tex = new CanvasTexture(c);
       tex.colorSpace = SRGBColorSpace;
