@@ -20,7 +20,7 @@ npm i github:eralpkaraduman/remotion-ascii
 
 Releases are also on the GitHub npm registry. GitHub asks for a token with `read:packages` there, even for public packages. Add this to the project's `.npmrc`:
 
-```ini
+```
 @eralpkaraduman:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
