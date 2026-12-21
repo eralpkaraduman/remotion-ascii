@@ -56,7 +56,10 @@ if (!lines[0]?.startsWith('{"version"')) {
   console.error(`No cast frames in ${parts}. Is the composition wrapped in <Ascii>?`);
   process.exit(1);
 }
-writeFileSync(cast, lines.join(""));
+// Hold the last frame for one frame time: without an end event, a looping player shows it for 0 s and it looks skipped.
+const times = lines.slice(0, 2).map((l) => JSON.parse(l.split("\n").at(-2))[0]);
+const end = JSON.parse(lines.at(-1).split("\n").at(-2))[0] + (times[1] - times[0] || 1 / 30);
+writeFileSync(cast, lines.join("") + JSON.stringify([+end.toFixed(6), "o", ""]) + "\n");
 const { width: cols, height: rows } = JSON.parse(lines[0].split("\n")[0]);
 rmSync(parts, { recursive: true });
 if (!readdirSync(join("out", id)).length) rmSync(join("out", id), { recursive: true });
