@@ -67,17 +67,23 @@ import { AsciiText } from "remotion-ascii";
 <AsciiText x={1} y={1} text=" 06:00 sunrise " color={[255, 220, 120]} />
 ```
 
-`x` and `y` are in cells, not pixels. Use single-width characters only. The text sits on black and covers the scene under it. Without ASCII it shows as plain text at the same place.
+`x` and `y` are in cells, not pixels. Use single-width characters only. The text sits on the background color and covers the scene under it. Without ASCII it shows as plain text at the same place.
+
+## Background and colors
+
+`asciiBackground: [255, 255, 255]` in `defaultProps` sets the scene's background, default black. Pixels that differ from it become glyphs, and the ASCII is drawn on it. `asciiColors` picks the terminal color mode: `"truecolor"` (default), `"256"`, `"16"` or `"none"`. The modes `256` and `16` snap each cell to the nearest xterm color and skip colors too close to the background. `none` writes no color escapes, only black or white text by background.
+
+The CLI flags `--bg 255,255,255` and `--colors 16` override both. The `.cast` header carries the background as an asciicast theme, so players draw it.
 
 ## Rules for scenes
 
 The preset overrides width and height, so a scene must hold up at every aspect ratio.
 
 - Take positions, font sizes and particle sizes from `width` and `height` in `useVideoConfig()`.
-- Use a dark background. Bright pixels become dense glyphs like `@`, so a light background floods the frame.
+- Give the scene the same background as `asciiBackground` (default black). Anything that differs from it becomes ink.
 - Drive all motion from `frame / durationInFrames`. The last frame then leads into the first, and the loop is invisible.
 - Use big, high-contrast shapes. A cell covers about 8x16 px of the scene, so smaller detail disappears.
-- Put a black plate behind text that sits over a busy background.
+- Put a plate in the background color behind text that sits over a busy background.
 - For `@remotion/three` scenes, add `Config.setChromiumOpenGlRenderer("angle")` to `remotion.config.ts`.
 
 ## Browsers

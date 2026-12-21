@@ -35,13 +35,14 @@ test("GPU preview matches convert() and stays within budget", { skip: !bin && "s
     // The built modules, as one script: dist/atlas.js then dist/gl.js, without import/export.
     const strip = (f: string) => readFileSync(new URL(`../dist/${f}`, import.meta.url), "utf8").replace(/^import .*$/gm, "").replace(/^export /gm, "");
     const px = gunzipSync(readFileSync(new URL("./cuma-960x960.rgba.gz", import.meta.url)));
+    const run = async (bg: number[]) => {
     const expression = `(() => {
       ${strip("atlas.js")}
       ${strip("gl.js")}
       const px = Uint8Array.from(atob("${px.toString("base64")}"), (c) => c.charCodeAt(0));
       const gl = new OffscreenCanvas(${W}, ${H}).getContext("webgl2");
       if (!gl) return { error: "no webgl2" };
-      const draw = createAsciiGl(gl, ${W}, ${H}, ${COLS}, ${ROWS});
+      const draw = createAsciiGl(gl, ${W}, ${H}, ${COLS}, ${ROWS}, ${JSON.stringify(bg)});
       const upload = () => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
       for (let i = 0; i < 5; i++) { draw(upload); gl.finish(); }
       const t = [];
@@ -52,12 +53,16 @@ test("GPU preview matches convert() and stays within budget", { skip: !bin && "s
     const r = result.result.value ?? assert.fail(JSON.stringify(result.exceptionDetails ?? result));
     assert.ok(!r.error, r.error);
 
-    const cpu = convert(new Uint8Array(px), W, H, COLS, ROWS).glyph;
+    const cpu = convert(new Uint8Array(px), W, H, COLS, ROWS, undefined, { bg: bg as [number, number, number] }).glyph;
     let ink = 0, same = 0;
     for (let i = 0; i < cpu.length; i++) if (cpu[i] || r.glyphs[i]) { ink++; if (cpu[i] === r.glyphs[i]) same++; }
-    console.log(`GPU (${r.renderer}): median ${r.median.toFixed(2)} ms incl. upload, ${same}/${ink} non-blank cells match convert()`);
+    console.log(`GPU (${r.renderer}) bg ${bg}: median ${r.median.toFixed(2)} ms incl. upload, ${same}/${ink} non-blank cells match convert()`);
     assert.ok(same / ink >= AGREEMENT, `agreement ${(same / ink).toFixed(3)} < ${AGREEMENT}`);
+    return r;
+    };
+    const r = await run([0, 0, 0]);
     assert.ok(r.median <= BUDGET_MS, `${r.median.toFixed(2)} ms > budget ${BUDGET_MS} ms`);
+    await run([255, 255, 255]);
   } finally {
     chrome.kill();
   }

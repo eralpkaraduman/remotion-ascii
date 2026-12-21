@@ -14,6 +14,7 @@ void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0; gl_P
 const REGIONS = `#version 300 es
 precision highp float;
 uniform sampler2D src; uniform vec2 cell; // cell size in source px
+uniform vec3 bg, wt; // background, ink weights (same as convert())
 out vec4 o;
 void main() {
   ivec2 r = ivec2(gl_FragCoord.xy); // region index
@@ -26,7 +27,7 @@ void main() {
   vec4 s = vec4(0);
   for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
     vec3 c = texelFetch(src, ivec2(x, y), 0).rgb;
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float l = dot(abs(c - bg), wt);
     s += vec4(c * l, l);
   }
   float n = float(cw * ch) / ${GX * GY}.0; // convert() divides by the mean region size
@@ -35,7 +36,7 @@ void main() {
 
 const MATCH = `#version 300 es
 precision highp float;
-uniform sampler2D reg; uniform vec4 vecs[${N * 3}];
+uniform sampler2D reg, pal; uniform int np; uniform vec4 vecs[${N * 3}];
 out vec4 o;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
@@ -53,12 +54,18 @@ void main() {
     float d = dot(d0, d0) + dot(d1, d1) + dot(d2, d2);
     if (d < bd) { bd = d; bi = g; }
   }
-  o = vec4(col / tl, float(bi) / 255.0);
+  col /= tl;
+  if (np > 0) { // snap to the nearest palette color, like convert()
+    float pd = 1e9; vec3 pc = col;
+    for (int i = 0; i < np; i++) { vec3 q = texelFetch(pal, ivec2(i, 0), 0).rgb, e = q - col; float d = dot(e, e); if (d < pd) { pd = d; pc = q; } }
+    col = pc;
+  }
+  o = vec4(col, float(bi) / 255.0);
 }`;
 
 const DRAW = `#version 300 es
 precision highp float;
-uniform sampler2D cells, glyphs; uniform vec2 cell, size; uniform float n;
+uniform sampler2D cells, glyphs; uniform vec2 cell, size; uniform float n; uniform vec3 bg;
 out vec4 o;
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y); // top-left origin
@@ -66,10 +73,11 @@ void main() {
   vec4 c = texelFetch(cells, ivec2(ci), 0);
   float g = floor(c.a * 255.0 + 0.5);
   vec2 uv = (vec2(g, 0.0) + (p - ci * cell) / cell) / vec2(n, 1.0);
-  o = vec4(c.rgb * texture(glyphs, uv).a, 1.0);
+  o = vec4(mix(bg, c.rgb, texture(glyphs, uv).a), 1.0);
 }`;
 
-export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, cols: number, rows: number) => {
+/** bg: scene background [r, g, b] 0-255. pal: palette() quads to snap colors to, or null/undefined for truecolor. */
+export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, cols: number, rows: number, bg: [number, number, number] = [0, 0, 0], pal?: Uint8Array | null) => {
   const float = !!gl.getExtension("EXT_color_buffer_float");
   const program = (fs: string) => {
     const p = gl.createProgram()!;
@@ -109,14 +117,26 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 
+  // Palette texture, np x 1 (1x1 unused when there is no palette).
+  const palTex = gl.createTexture()!, np = pal ? pal.length / 4 : 0;
+  gl.bindTexture(gl.TEXTURE_2D, palTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, Math.max(1, np), 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, np ? pal! : new Uint8Array(4));
+  for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+
+  const b = bg.map((v) => v / 255), k = 1 / (0.2126 * Math.max(b[0], 1 - b[0]) + 0.7152 * Math.max(b[1], 1 - b[1]) + 0.0722 * Math.max(b[2], 1 - b[2]));
   gl.useProgram(pMatch);
   gl.uniform4fv(gl.getUniformLocation(pMatch, "vecs"), new Float32Array(ATLAS.flatMap(([, v]) => v)));
+  gl.uniform1i(gl.getUniformLocation(pMatch, "pal"), 1);
+  gl.uniform1i(gl.getUniformLocation(pMatch, "np"), np);
   gl.useProgram(pRegions);
   gl.uniform2f(gl.getUniformLocation(pRegions, "cell"), cw, ch);
+  gl.uniform3f(gl.getUniformLocation(pRegions, "bg"), b[0], b[1], b[2]);
+  gl.uniform3f(gl.getUniformLocation(pRegions, "wt"), 0.2126 * k, 0.7152 * k, 0.0722 * k);
   gl.useProgram(pDraw);
   gl.uniform2f(gl.getUniformLocation(pDraw, "cell"), cw, ch);
   gl.uniform2f(gl.getUniformLocation(pDraw, "size"), W, H);
   gl.uniform1f(gl.getUniformLocation(pDraw, "n"), N);
+  gl.uniform3f(gl.getUniformLocation(pDraw, "bg"), b[0], b[1], b[2]);
   gl.uniform1i(gl.getUniformLocation(pDraw, "cells"), 0);
   gl.uniform1i(gl.getUniformLocation(pDraw, "glyphs"), 1);
 
@@ -134,7 +154,7 @@ export const createAsciiGl = (gl: WebGL2RenderingContext, W: number, H: number, 
     gl.bindTexture(gl.TEXTURE_2D, src);
     upload();
     pass(pRegions, regions.fb, regions.w, regions.h, src);
-    pass(pMatch, cells.fb, cols, rows, regions.t);
+    pass(pMatch, cells.fb, cols, rows, regions.t, palTex);
     pass(pDraw, null, W, H, cells.t, glyphs);
   };
   /** Glyph index per cell of the last frame, row-major. For tests. */

@@ -25,6 +25,12 @@
   ],
   "intentionallyNotDocumented": [
     "index.asciiSchema.__type.ascii",
-    "index.asciiSchema.__type.asciiColumns"
+    "index.asciiSchema.__type.asciiColumns",
+    "index.asciiSchema.__type.asciiBackground",
+    "index.asciiSchema.__type.asciiColors",
+    "index.asciiSchema.__type.asciiColors.__type.truecolor",
+    "index.asciiSchema.__type.asciiColors.__type.256",
+    "index.asciiSchema.__type.asciiColors.__type.16",
+    "index.asciiSchema.__type.asciiColors.__type.none"
   ]
 }
