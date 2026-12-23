@@ -1,0 +1,2 @@
+# LF everywhere. pnpm pack rejects a bin with CRLF, which Windows checkouts would otherwise produce.
+* text=auto eol=lf
