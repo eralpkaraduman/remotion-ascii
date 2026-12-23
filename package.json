@@ -1,6 +1,6 @@
 {
   "name": "remotion-ascii",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Render any Remotion composition as ASCII: live in Studio, as an MP4, and as an asciicast (.cast) for terminals and TUI apps.",
   "keywords": [
     "remotion",
@@ -39,6 +39,7 @@
     "docs": "node scripts/cli-docs.mjs && typedoc"
   },
   "peerDependencies": {
+    "@remotion/cli": ">=4.0.550",
     "react": ">=18",
     "react-dom": ">=18",
     "remotion": ">=4.0.550",
@@ -55,5 +56,5 @@
     "typescript": "^5",
     "zod": "^4.6.7"
   },
-  "license": "UNLICENSED"
+  "license": "MIT"
 }

@@ -121,3 +121,7 @@ No font is bundled. The terminal font draws the glyphs of a `.cast`. The MP4 use
 ## Playing a `.cast` in an app
 
 For ratatui, see the example at https://github.com/eralpkaraduman/remotion-ascii/tree/main/examples/ratatui-cast. It loads the file with `Cast::load` and draws `cast.frame_at(elapsed)`. For the web, use the `asciinema-player` npm package.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
