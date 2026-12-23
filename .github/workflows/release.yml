@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm test
         env:
+          GL_BUDGET_MS: 50 # SwiftShader, as in ci.yml
           CONVERT_BUDGET_MS: 15 # shared runners are slow, as in ci.yml
       # The GitHub registry only takes scoped names; the repo keeps the short one.
       - run: npm pkg set name=@eralpkaraduman/remotion-ascii && npm publish
