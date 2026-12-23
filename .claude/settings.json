@@ -2,7 +2,9 @@
   "permissions": {
     "deny": [
       "Bash(npm audit fix:*)",
-      "Bash(npm audit fix)"
+      "Bash(npm audit fix)",
+      "Bash(pnpm audit --fix:*)",
+      "Bash(pnpm audit --fix)"
     ]
   }
 }

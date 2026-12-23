@@ -15,16 +15,17 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # version from packageManager in package.json
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # The GPU test runs in headless Chrome with SwiftShader (CPU WebGL): CI machines have no GPU.
       - name: Install chrome-headless-shell
         run: echo "CHROME_BIN=$(npx -y @puppeteer/browsers install chrome-headless-shell@stable --format '{{path}}' | tail -1)" >> "$GITHUB_ENV"
       - name: Test
-        run: npm test
+        run: pnpm test
         env:
           ANGLE: swiftshader
           GL_BUDGET_MS: 50 # SwiftShader on shared runners; the 2 ms default is for a real GPU
@@ -44,9 +45,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # version from packageManager in package.json
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run docs
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run docs

@@ -56,5 +56,6 @@
     "typescript": "^5",
     "zod": "^4.6.7"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "packageManager": "pnpm@12.26.0"
 }

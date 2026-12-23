@@ -14,7 +14,7 @@ To watch the real cast in your terminal (54x27 or larger): `asciinema play --loo
 4. Preview in Studio. Change `asciiColumns` in the props panel to resize the grid.
 5. Render a cast: `npx remotion-ascii Earth --preset square --cols 54`.
 
-To run this folder as its own project: `npm install`, then `npm run studio`, or `npm run gif` for `earth.gif` (needs ffmpeg). The GIF renders the scene at 1080x1080: the converter matches glyph shapes in scene pixels, so a 384 px render picks worse glyphs. CI runs `npm run gif` and uploads the result to the `earth-gif` release.
+From the repo root run `pnpm install`, then in this folder `pnpm run studio`, or `pnpm run gif` for `earth.gif` (needs ffmpeg). The GIF renders the scene at 1080x1080: the converter matches glyph shapes in scene pixels, so a 384 px render picks worse glyphs. CI runs `pnpm run gif` and uploads the result to the `earth-gif` release.
 
 The `square` preset keeps the grid at 2:1 (54x27), so the globe stays round in a terminal. For a standard 80x24 terminal, use `--cols 48`.
 

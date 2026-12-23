@@ -1,0 +1,10 @@
+packages:
+  - examples/ascii-test
+  - examples/earth-globe
+allowBuilds:
+  esbuild: false
+permissions:
+  remotion-ascii:
+    skills: false
+overrides:
+  "@types/react": 19.3.4 # one copy, or R3F JSX types attach to the wrong one

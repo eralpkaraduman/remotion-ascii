@@ -1,63 +1,14 @@
-# Remotion video
+# ascii-test
 
-<p align="center">
-  <a href="https://github.com/remotion-dev/logo">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/remotion-dev/logo/raw/main/animated-logo-banner-dark.apng">
-      <img alt="Animated Remotion Logo" src="https://github.com/remotion-dev/logo/raw/main/animated-logo-banner-light.gif">
-    </picture>
-  </a>
-</p>
+Test scenes for remotion-ascii. It uses the library from the repo root through the pnpm workspace.
 
-Welcome to your Remotion project!
+- `Intro` is a spinning globe.
+- `Beach` is a looping sunset, night and sunrise with a clock in the corner.
 
-## Commands
-
-**Install Dependencies**
+From the repo root run `pnpm install`. Then, in this folder:
 
 ```console
-npm i --loglevel=error
-```
-
-**Start Preview**
-
-```console
-npm run dev
-```
-
-**Render video**
-
-```console
-npx remotion render
-```
-
-**Upgrade Remotion**
-
-```console
-npx remotion upgrade
-```
-
-## Docs
-
-Get started with Remotion by reading the [fundamentals page](https://www.remotion.dev/docs/the-fundamentals).
-
-## Help
-
-We provide help on our [Discord server](https://discord.gg/6VzzNDwUwV).
-
-## Issues
-
-Found an issue with Remotion? [File an issue here](https://github.com/remotion-dev/remotion/issues/new).
-
-## License
-
-Note that for some entities a company license is needed. [Read the terms here](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md).
-
-## ASCII workflow
-
-This project uses the `remotion-ascii` package (github:eralpkaraduman/remotion-ascii). See its README.
-
-```
-npm run ascii -- Cuma --preset square --loops 5
-asciinema play --loop out/Cuma-square.cast
+pnpm run dev                                        # Remotion Studio
+pnpm run ascii -- Beach --preset landscape --cols 56  # .cast and MP4 in out/
+pnpm run lint                                       # Remotion version check, eslint and tsc
 ```

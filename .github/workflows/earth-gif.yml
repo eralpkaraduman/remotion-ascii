@@ -3,7 +3,7 @@ name: Earth GIF
 on:
   push:
     branches: [main]
-    paths: ["examples/earth-globe/**", "src/**", "scripts/**", "package.json", ".github/workflows/earth-gif.yml"]
+    paths: ["examples/earth-globe/**", "src/**", "scripts/**", "package.json", "pnpm-lock.yaml", ".github/workflows/earth-gif.yml"]
   workflow_dispatch:
 
 permissions:
@@ -14,17 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # version from packageManager in package.json
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci # builds dist (prepare)
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile # builds dist (prepare)
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg # for the GIF step
       - name: Render
         working-directory: examples/earth-globe
-        run: |
-          npm install --no-audit --no-fund
-          npm run gif
+        run: pnpm run gif
       - name: Upload to the earth-gif release
         env:
           GH_TOKEN: ${{ github.token }}
