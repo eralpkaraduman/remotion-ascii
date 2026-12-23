@@ -16,7 +16,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.550",
-    "remotion-ascii": "file:../remotion-ascii",
+    "remotion-ascii": "npm:@eralpkaraduman/remotion-ascii@^0.1.1",
     "three": "^0.187.0",
     "zod": "4.6.7"
   },
