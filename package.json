@@ -36,7 +36,9 @@
     "atlas": "node scripts/atlas.mjs",
     "pretest": "npm run build",
     "prepare": "npm run build",
-    "docs": "node scripts/cli-docs.mjs && typedoc"
+    "docs": "node scripts/cli-docs.mjs && typedoc",
+    "lint": "node scripts/check-remotion.mjs && eslint . && fallow dead-code && fallow dupes",
+    "typecheck": "tsc --noEmit && pnpm -r typecheck"
   },
   "peerDependencies": {
     "@remotion/cli": ">=4.0.550",
@@ -46,15 +48,19 @@
     "zod": ">=4"
   },
   "devDependencies": {
-    "@types/react": "^19",
-    "@types/react-dom": "^19.3.0",
+    "@remotion/eslint-config-flat": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "10.15.0",
+    "fallow": "3.59.1",
     "opentype.js": "^2.0.2",
-    "react": "^19",
-    "react-dom": "^19.3.1",
-    "remotion": "^4.0.550",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "remotion": "catalog:",
     "typedoc": "^0.28.20",
     "typescript": "^5",
-    "zod": "^4.6.7"
+    "typescript-eslint": "8.73.0",
+    "zod": "catalog:"
   },
   "license": "MIT",
   "packageManager": "pnpm@12.26.0"

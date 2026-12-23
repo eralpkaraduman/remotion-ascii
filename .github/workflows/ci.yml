@@ -30,15 +30,29 @@ jobs:
           ANGLE: swiftshader
           GL_BUDGET_MS: 50 # SwiftShader on shared runners; the 2 ms default is for a real GPU
           CONVERT_BUDGET_MS: 15 # shared runners are slower than the M-series Mac the 4.5 ms default is set on
-      # What users get: npm pack runs prepare (atlas + tsc), so the tarball must hold the generated files.
+      # What users get: pnpm pack runs prepare (atlas + tsc) and turns catalog: into real versions.
       - name: Pack and install into a fresh project
         run: |
-          npm pack
+          pnpm pack
           mkdir -p "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
           npm init -y > /dev/null
           npm i --no-audit --no-fund "$GITHUB_WORKSPACE"/remotion-ascii-*.tgz remotion react zod
           for f in index.js convert.js atlas.js gl.js index.d.ts; do test -f node_modules/remotion-ascii/dist/$f || { echo "missing dist/$f"; exit 1; }; done
           node --input-type=module -e "import('./node_modules/remotion-ascii/dist/convert.js').then((m) => { if (m.GLYPHS.length !== 35) throw new Error('bad atlas'); console.log('ok', m.GLYPHS.length, 'glyphs'); })"
+
+  # One lint and typecheck for every package: eslint, the Remotion pin check and fallow.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
 
   # Fails on any undocumented export or broken {@link}; the CLI page is regenerated from --help.
   docs:

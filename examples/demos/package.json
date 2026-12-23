@@ -1,0 +1,25 @@
+{
+  "name": "demos",
+  "private": true,
+  "description": "Demo scenes: a spinning Earth with its Moon, and a beach sunset. CI renders earth.gif from the Earth.",
+  "scripts": {
+    "studio": "remotion studio",
+    "gif": "remotion render Earth out/earth.mp4 --width 1080 --height 1080 --image-format png --crf 16 && ffmpeg -v error -y -i out/earth.mp4 -vf \"fps=15,scale=432:432:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none\" -loop 0 earth.gif",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@react-three/fiber": "catalog:",
+    "@remotion/cli": "catalog:",
+    "@remotion/three": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "remotion": "catalog:",
+    "remotion-ascii": "workspace:*",
+    "three": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/three": "catalog:"
+  }
+}

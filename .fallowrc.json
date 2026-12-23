@@ -1,0 +1,4 @@
+{
+  "ignoreBinaries": ["asciinema"],
+  "ignoreDependencies": ["remotion-ascii", "zod"]
+}

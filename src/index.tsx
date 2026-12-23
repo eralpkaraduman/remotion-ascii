@@ -91,6 +91,7 @@ export const useAsciiOptions = (): AsciiOptions => {
   return { background: bg, colors };
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- one map holds the wrappers for every scene prop type
 const wrapped = new WeakMap<React.ComponentType<any>, React.FC<any>>();
 /** Wraps a scene component so it is drawn as ASCII while its "ascii" prop is true. Returns the same wrapper per component.
  *  @param C The scene component to wrap.

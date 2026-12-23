@@ -1,10 +1,23 @@
 packages:
-  - examples/ascii-test
-  - examples/earth-globe
+  - examples/demos
+# One version for every package. scripts/check-remotion.mjs checks that Remotion stays at this pin.
+catalog:
+  remotion: 4.0.550
+  "@remotion/cli": 4.0.550
+  "@remotion/three": 4.0.550
+  "@remotion/eslint-config-flat": 4.0.550
+  react: 19.3.1
+  react-dom: 19.3.1
+  "@types/react": 19.3.4
+  "@types/react-dom": 19.3.0
+  zod: 4.6.7
+  three: ^0.187.0
+  "@types/three": ^0.187.0
+  "@react-three/fiber": ^9.8.2
 allowBuilds:
   esbuild: false
 permissions:
+  fallow:
+    skills: false
   remotion-ascii:
     skills: false
-overrides:
-  "@types/react": 19.3.4 # one copy, or R3F JSX types attach to the wrong one

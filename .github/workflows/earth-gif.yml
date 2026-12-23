@@ -3,7 +3,7 @@ name: Earth GIF
 on:
   push:
     branches: [main]
-    paths: ["examples/earth-globe/**", "src/**", "scripts/**", "package.json", "pnpm-lock.yaml", ".github/workflows/earth-gif.yml"]
+    paths: ["examples/demos/**", "src/**", "scripts/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json", ".github/workflows/earth-gif.yml"]
   workflow_dispatch:
 
 permissions:
@@ -22,11 +22,11 @@ jobs:
       - run: pnpm install --frozen-lockfile # builds dist (prepare)
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg # for the GIF step
       - name: Render
-        working-directory: examples/earth-globe
+        working-directory: examples/demos
         run: pnpm run gif
       - name: Upload to the earth-gif release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view earth-gif >/dev/null 2>&1 || gh release create earth-gif --title "Earth GIF" --notes "Rendered by CI from examples/earth-globe. Not a package release." --prerelease
-          gh release upload earth-gif examples/earth-globe/earth.gif --clobber
+          gh release view earth-gif >/dev/null 2>&1 || gh release create earth-gif --title "Earth GIF" --notes "Rendered by CI from examples/demos. Not a package release." --prerelease
+          gh release upload earth-gif examples/demos/earth.gif --clobber
