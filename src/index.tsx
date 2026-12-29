@@ -184,6 +184,17 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
   );
 };
 
+const SETTLE = "remotion-ascii: waiting for a fresh paint";
+// Handles HtmlInCanvas holds around its own paint, and ours. Any other pending handle means the scene has not drawn yet.
+const PAINT_HANDLES = new Set(["onPaint", "waiting for HtmlInCanvas paint", "waiting for nested HtmlInCanvas paint", SETTLE]);
+type DelayScope = { remotion_delayRenderHandles?: number[]; remotion_delayRenderTimeouts?: Record<number, { label: string | null }> };
+// True while a delayRender other than the paint's own is pending. Reads Remotion internals, checked against remotion 4.0.550.
+const sceneBusy = () => {
+  const { remotion_delayRenderHandles: hs, remotion_delayRenderTimeouts: ts } = window as unknown as DelayScope;
+  if (!Array.isArray(hs) || !ts) throw new Error("remotion-ascii: window.remotion_delayRenderHandles is missing, so this Remotion version is not supported.");
+  return hs.some((h) => !PAINT_HANDLES.has(ts[h]?.label ?? ""));
+};
+
 const RenderAscii: React.FC<Props> = ({ children }) => {
   const texts = useContext(Texts)!.texts;
   const frame = useCurrentFrame();
@@ -191,26 +202,29 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
   const [cols, rows] = useGrid();
   const { bg, colors } = useContext(Opts);
   const [line, setLine] = useState<{ frame: number; text: string } | null>(null);
+  const [repaint, setRepaint] = useState(0);
   const committed = useRef<(() => void) | null>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
   // Resolve onPaint only after the <Artifact> for this frame is in the tree, so the render captures it.
   useEffect(() => { committed.current?.(); committed.current = null; }, [line]);
-  // A paint can capture the scene before it has drawn the new frame (e.g. <ThreeCanvas> draws in an effect), and the
-  // screenshot can be taken before the repaint. Hold the frame for three animation frames and until a paint has been
-  // recorded; later paints of this frame still replace the line, so the last (settled) one wins.
-  const settle = useRef({ painted: false, ready: false, release: () => {} });
+  // A paint can capture the scene before it has drawn the new frame: <ThreeCanvas> draws in an effect, and textures or
+  // fonts load later. Hold the frame until a paint that started with no other delayRender pending has committed its line.
+  const hold = useRef({ frame: -1, release: () => {}, retry: () => {} });
   useLayoutEffect(() => {
-    const handle = delayRender("remotion-ascii: waiting for the scene to settle");
-    let done = false;
-    const s = { painted: false, ready: false, release: () => { if (!done && s.painted && s.ready) { done = true; continueRender(handle); } } };
-    settle.current = s;
-    let id = requestAnimationFrame(() => (id = requestAnimationFrame(() => (id = requestAnimationFrame(() => { s.ready = true; s.release(); })))));
-    return () => { cancelAnimationFrame(id); if (!done) { done = true; continueRender(handle); } };
+    const handle = delayRender(SETTLE);
+    let done = false, raf = 0;
+    const release = () => { if (!done) { done = true; cancelAnimationFrame(raf); continueRender(handle); } };
+    // After a stale paint, wait until the scene's own delayRenders clear, then ask for a fresh paint.
+    const poll = () => { raf = 0; if (done) return; if (sceneBusy()) raf = requestAnimationFrame(poll); else setRepaint((r) => r + 1); };
+    hold.current = { frame, release, retry: () => { if (!done && !raf) raf = requestAnimationFrame(poll); } };
+    return release;
   }, [frame]);
 
-  const onPaint: HtmlInCanvasOnPaint = async ({ canvas, elementImage }) => {
+  // A new onPaint makes HtmlInCanvas paint again, so `repaint` is a dependency.
+  const onPaint: HtmlInCanvasOnPaint = useCallback(async ({ canvas, elementImage }) => {
     const n = frameRef.current;
+    const fresh = !sceneBusy();
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
     ctx.reset();
     ctx.drawElementImage(elementImage, 0, 0);
@@ -222,10 +236,10 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
     const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi.replace(/\r\n$/, "");
     const header = n === 0 ? castHeader(cols, rows, { bg, colors }) + "\n" : "";
     return new Promise<void>((resolve) => {
-      committed.current = () => { resolve(); settle.current.painted = true; settle.current.release(); };
+      committed.current = () => { resolve(); const h = hold.current; if (h.frame === n) (fresh ? h.release : h.retry)(); };
       setLine({ frame: n, text: header + JSON.stringify([+(n / fps).toFixed(6), "o", s]) + "\n" });
     });
-  };
+  }, [W, H, cols, rows, bg, colors, fps, texts, repaint]);
 
   return (
     <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>

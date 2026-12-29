@@ -54,6 +54,19 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
 
+  # Renders a probe that shows its frame number and fails if any cast frame shows another frame.
+  stale-frames:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run stale-check
+
   # Fails on any undocumented export or broken {@link}; the CLI page is regenerated from --help.
   docs:
     runs-on: ubuntu-latest
