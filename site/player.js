@@ -1,0 +1,30 @@
+// Turns a paragraph that holds only a link to a .cast file into a live asciinema player.
+// A player loads when it scrolls into view and pauses when it leaves. Without JavaScript the link stays a download link.
+// On the home page a cast under a post title is a preview: it has no controls, and a click opens the post.
+(() => {
+  const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let loading;
+  const load = () => (loading ??= new Promise((resolve) => {
+    const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("asciinema-player.css", base) });
+    const js = Object.assign(document.createElement("script"), { src: new URL("asciinema-player.min.js", base), onload: resolve });
+    document.head.append(css, js);
+  }));
+  const slots = [...document.querySelectorAll(".tsd-typography p")].filter((p) => p.children.length === 1 && p.textContent.trim() === p.firstElementChild.textContent.trim() && p.firstElementChild.matches('a[href$=".cast"]'));
+  const seen = new IntersectionObserver((entries) => entries.forEach(async (e) => {
+    const slot = e.target;
+    if (e.isIntersecting && !slot.player) {
+      await load();
+      const href = slot.querySelector("a").href;
+      const post = slot.previousElementSibling?.previousElementSibling?.matches("h3") && slot.previousElementSibling.previousElementSibling.querySelector("a")?.href;
+      slot.classList.add("cast-player");
+      if (post) {
+        slot.classList.add("cast-preview");
+        slot.addEventListener("click", () => (location.href = post));
+      }
+      slot.replaceChildren();
+      slot.player = window.AsciinemaPlayer.create(href, slot, { autoPlay: !still, loop: true, fit: "width", controls: post ? false : "auto", poster: "npt:0:1" });
+    } else if (slot.player && !still) e.isIntersecting ? slot.player.play() : slot.player.pause();
+  }));
+  slots.forEach((s) => seen.observe(s));
+})();

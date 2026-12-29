@@ -36,7 +36,7 @@
     "atlas": "node scripts/atlas.mjs",
     "pretest": "npm run build",
     "prepare": "npm run build",
-    "docs": "node scripts/cli-docs.mjs && typedoc",
+    "docs": "node scripts/cli-docs.mjs && typedoc && cp node_modules/asciinema-player/dist/bundle/asciinema-player.min.js node_modules/asciinema-player/dist/bundle/asciinema-player.css docs-site/assets/",
     "lint": "node scripts/check-remotion.mjs && eslint . && fallow dead-code && fallow dupes",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "stale-check": "node scripts/stale-check.mjs"
@@ -52,6 +52,7 @@
     "@remotion/eslint-config-flat": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "asciinema-player": "3.19.0",
     "eslint": "10.15.0",
     "fallow": "3.59.1",
     "opentype.js": "^2.0.2",

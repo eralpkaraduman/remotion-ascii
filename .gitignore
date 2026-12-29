@@ -5,3 +5,4 @@ dist
 src/atlas.ts
 docs
 docs-site
+.impeccable/review/

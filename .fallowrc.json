@@ -1,4 +1,5 @@
 {
   "ignoreBinaries": ["asciinema"],
-  "ignoreDependencies": ["remotion-ascii", "zod"]
+  "ignoreDependencies": ["remotion-ascii", "zod"],
+  "ignorePatterns": ["site/**"]
 }

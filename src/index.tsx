@@ -1,3 +1,6 @@
+/** The remotion-ascii API.
+ * @module API
+ */
 // remotion-ascii. Draw a scene as ASCII, with an "ascii" checkbox in Studio's props panel:
 //   import { ascii, asciiSchema } from "remotion-ascii";
 //   <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true }} ... />
