@@ -65,5 +65,8 @@
     "zod": "catalog:"
   },
   "license": "MIT",
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=20.19"
+  }
 }

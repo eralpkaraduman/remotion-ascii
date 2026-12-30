@@ -21,3 +21,5 @@ permissions:
     skills: false
   remotion-ascii:
     skills: false
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
