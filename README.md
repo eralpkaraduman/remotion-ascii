@@ -31,7 +31,7 @@ Then install it under its short name, so imports and `npx remotion-ascii` stay t
 npm i remotion-ascii@npm:@eralpkaraduman/remotion-ascii
 ```
 
-It needs Remotion 4.0.550 or later and zod 4 (`npx remotion add zod`). Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
+It needs Remotion 4.0.550 or a later 4.0 release, and zod 4 (`npx remotion add zod`). Playing a `.cast` needs asciinema (`brew install asciinema`), which does not run on Windows.
 
 ## Use
 
@@ -49,8 +49,6 @@ Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene 
 Keep compositions small for a fast preview. Capture cost grows with the pixel count, and the ASCII grid needs only 8x16 px per cell. For an 80x24 terminal intro, use 640x384.
 
 The Studio preview converts and draws on the GPU (WebGL2). Renders convert on the CPU, so the `.cast` output never depends on the GPU.
-
-Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. 
 
 Render from the project root:
 

@@ -10,6 +10,7 @@ import { convert } from "../src/convert.ts";
 
 const W = 960, H = 960, COLS = 120, ROWS = 60;
 const AGREEMENT = 0.995; // 2256 of 2257 cells match on metal; float rounding can flip a near-tie
+// Timing is enforced only in CI (CI=true there); local runs just print it.
 const BUDGET_MS = Number(process.env.GL_BUDGET_MS ?? 2); // M-series Mac with metal: about 0.5 ms
 
 const bin = process.env.CHROME_BIN;
@@ -61,7 +62,7 @@ test("GPU preview matches convert() and stays within budget", { skip: !bin && "s
     return r;
     };
     const r = await run([0, 0, 0]);
-    assert.ok(r.median <= BUDGET_MS, `${r.median.toFixed(2)} ms > budget ${BUDGET_MS} ms`);
+    if (process.env.CI) assert.ok(r.median <= BUDGET_MS, `${r.median.toFixed(2)} ms > budget ${BUDGET_MS} ms`);
     await run([255, 255, 255]);
   } finally {
     chrome.kill();

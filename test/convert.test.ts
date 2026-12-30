@@ -12,6 +12,7 @@ const px = new Uint8ClampedArray(gunzipSync(readFileSync(new URL("cuma-960x960.r
 // Output of the reference implementation. Any change to the matching must keep this, or update it on purpose.
 const GOLDEN = "933262ea6ab77d92";
 // Per-frame budget in ms. Studio runs convert() once per previewed frame.
+// Timing is enforced only in CI (CI=true there); local runs just print it.
 const BUDGET_MS = Number(process.env.CONVERT_BUDGET_MS ?? 4.5); // M-series Mac: 8.9 ms at first, 4.15 ms with the DejaVu atlas, about 3.5 ms now
 
 const hash = (o: ReturnType<typeof convert>) =>
@@ -31,7 +32,7 @@ test("converts a frame within budget", () => {
   const times = Array.from({ length: 30 }, () => { const t = performance.now(); convert(px, W, H, COLS, ROWS); return performance.now() - t; });
   const median = times.sort((a, b) => a - b)[15];
   console.log(`convert median: ${median.toFixed(2)} ms`);
-  assert.ok(median <= BUDGET_MS, `${median.toFixed(2)} ms > budget ${BUDGET_MS} ms`);
+  if (process.env.CI) assert.ok(median <= BUDGET_MS, `${median.toFixed(2)} ms > budget ${BUDGET_MS} ms`);
 });
 
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").split("\r\n");
