@@ -22,8 +22,13 @@
         slot.classList.add("cast-preview");
         slot.addEventListener("click", () => (location.href = post));
       }
+      // A tall (vertical) cast would run past the fold at full width, so cap its width to fit 80% of the screen height.
+      // The player draws a cell about 0.6 em wide and 1.333 em tall, and sizes its font from the width.
+      const { width: cols, height: rows } = JSON.parse((await (await fetch(href)).text()).split("\n", 1)[0]);
+      slot.style.maxWidth = `min(${getComputedStyle(slot).maxWidth}, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
       slot.replaceChildren();
       slot.player = window.AsciinemaPlayer.create(href, slot, { autoPlay: !still, loop: true, fit: "width", controls: post ? false : "auto", poster: "npt:0:1" });
+
     } else if (slot.player && !still) e.isIntersecting ? slot.player.play() : slot.player.pause();
   }));
   slots.forEach((s) => seen.observe(s));
