@@ -23,3 +23,5 @@ permissions:
     skills: false
 minimumReleaseAge: 1440
 trustPolicy: no-downgrade
+overrides:
+  ws: 8.23.4
