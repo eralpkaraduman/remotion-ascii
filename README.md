@@ -78,7 +78,33 @@ import { AsciiText } from "remotion-ascii";
 <AsciiText x={1} y={1} text=" 06:00 sunrise " color={[255, 220, 120]} />
 ```
 
-`x` and `y` are in cells, not pixels. Use single-width characters only. The text sits on the background color and covers the scene under it. Without ASCII it shows as plain text at the same place.
+`x` and `y` are in cells, not pixels. Use single-width characters only. The text sits on the background color and covers the scene under it. Without `color`, the text is white on a dark background and black on a light one. Without ASCII it shows as plain text at the same place.
+
+Leave out `x` and `y` to place the text with CSS instead. It then works like an inline element in the scene. Use it inside a scene wrapped with `ascii()`. In this example, `frame` comes from `useCurrentFrame()`.
+
+```tsx
+<div style={{ display: "flex", justifyContent: "center", transform: `translateY(${frame}px)`, opacity: frame / 30 }}>
+  <AsciiText text="HAPPY NEW YEAR" style={{ color: "rgb(255, 200, 0)" }} />
+</div>
+```
+
+- Position, layout, color, opacity and visibility apply, including a parent's. The text snaps to the grid. It centres on its CSS centre, in the row that holds that centre.
+- Size, rotation and skew do not apply. Each character stays one cell.
+- Opacity, and the alpha of an `rgba()` color, fade the color toward the background. `display: none` and `visibility: hidden` remove the text.
+- Color follows CSS: `style.color` first, then the `color` prop and class rules, then the parent. With no color set anywhere, the text is black.
+- The `color` prop takes `[r, g, b]`. In CSS, use `rgb()`, hex, named or `hsl()` colors. `oklch()`, `lab()` and `color()` throw a TypeError.
+- With `asciiColors` set to `"256"` or `"16"`, the color snaps to that palette.
+- `<AsciiText>` is for letter-by-letter text, such as labels, captions, dialogue and terminal output. Draw shapes and large type in the scene itself, and let the ASCII conversion render them.
+- Each `\n` in `text` starts a new row at the same column. Light box-drawing lines such as `─ │ ╭ ┼` join across cells in the video, for terminal-style frames.
+- Where texts overlap, the one later in the scene's DOM covers the earlier one, with or without `x` and `y`. `zIndex` does not apply.
+- `overflow: hidden` on a parent does not clip the text. Slice `text` or unmount the element instead.
+- Spaces in `text` cover the scene too. Each element has one color.
+- Text with opacity 0 covers nothing. Partly transparent text still covers its cells, because a cell cannot be see-through.
+- Each `<AsciiText>` is an inline-flex box exactly as tall as its rows, so stacked lines need no wrappers, and a `transform` on it works. Its text sits where CSS puts the glyphs, so a stretched flex item stays left-aligned.
+- Text moves in whole cells. For text at computed cells, `x` and `y` are simpler and skip measuring.
+- TypeScript widens an `rgb()` string to `string` inside a plain object. Annotate it, for example `const RED: RgbString = "rgb(255, 80, 80)"`.
+- `useAsciiOptions()` returns the grid size and cell size, for laying out text by cell.
+- Characters that leave the frame are dropped.
 
 ## Background and colors
 
@@ -103,6 +129,7 @@ The preset overrides width and height, so a scene must hold up at every aspect r
 - Give the scene the same background as `asciiBackground` (default black). Anything that differs from it becomes ink.
 - Drive all motion from `frame / durationInFrames`. The last frame then leads into the first, and the loop is invisible.
 - Use big, high-contrast shapes. A cell covers about 8x16 px of the scene, so smaller detail disappears.
+- Glyph weight follows brightness, so a dark or saturated fill such as pure red draws as thin glyphs. Use bright colors for shapes that should read as solid.
 - Put a plate in the background color behind text that sits over a busy background.
 - For `@remotion/three` scenes, add `Config.setChromiumOpenGlRenderer("angle")` to `remotion.config.ts`.
 

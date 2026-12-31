@@ -25,7 +25,7 @@ export type AsciiTextItem = {
   x: number;
   /** Row, counted from 0 at the top. Rounded to a whole cell. */
   y: number;
-  /** The characters to write. Single-width characters only. */
+  /** The characters to write. Single-width characters only. Each "\n" starts a new row at the same column. */
   text: string;
   /** Text color as [r, g, b], each 0 to 255. Any other form throws a TypeError. */
   color?: [number, number, number];
@@ -34,6 +34,23 @@ export type AsciiTextItem = {
 /** Terminal color mode: 24-bit, xterm 256, the 16 standard colors, or no color escapes at all. */
 export type AsciiColors = "truecolor" | "256" | "16" | "none";
 type Rgb = [number, number, number];
+
+/** Top-left cell of a block `w` cells wide and `h` rows tall whose centre sits at (cx, cy), in cells. Exact half-cells
+ *  round up, with a small tolerance so float noise in a layout cannot flip the text between two cells. */
+export const cellAt = (cx: number, cy: number, w: number, h = 1): [number, number] =>
+  [Math.floor(cx - w / 2 + 0.5 + 1e-3), Math.floor(cy - h / 2 + 0.5 + 1e-3)];
+
+/** Fades `c` toward `bg` by opacity `a` (0 to 1), as a terminal cell cannot be translucent. */
+export const blend = (c: Rgb, bg: Rgb, a: number): Rgb => c.map((v, i) => Math.round(bg[i] + (v - bg[i]) * a)) as Rgb;
+
+/** Parses a CSS rgb()/rgba() color into [r, g, b] and alpha. Browsers report hex, named and hsl() colors this way.
+ *  Any other form, such as oklch(), throws a TypeError. */
+export const parseRgb = (css: string): [Rgb, number] => {
+  const m = css.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/);
+  if (!m) throw new TypeError(`AsciiText color must be an rgb() color, got ${JSON.stringify(css)}`);
+  const a = m[4] === undefined ? 1 : +m[4] / (m[5] ? 100 : 1);
+  return [[+m[1], +m[2], +m[3]], a];
+};
 
 /** Default text color on a background: white if it is dark, black if it is light. */
 export const fgFor = ([r, g, b]: Rgb): Rgb => (0.2126 * r + 0.7152 * g + 0.0722 * b < 127.5 ? [255, 255, 255] : [0, 0, 0]);
@@ -98,12 +115,14 @@ export const convert = (px: Uint8ClampedArray | Uint8Array, W: number, H: number
   if (texts) {
     over = new Map();
     for (const t of texts) {
-      const y = Math.round(t.y);
-      if (y < 0 || y >= rows) continue;
       const [R, G, B, I] = snap(...((t.color ?? fgFor(bg)).map((v) => Math.max(0, Math.min(255, Math.round(v)))) as Rgb));
       const key = (R << 16) | (G << 8) | B, esc = sgr(colors, R, G, B, I);
-      let x = Math.round(t.x);
-      for (const ch of t.text.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")) { if (x >= 0 && x < cols) over.set(y * cols + x, [ch, key, esc]); x++; }
+      for (const [i, line] of t.text.split("\n").entries()) {
+        const y = Math.round(t.y) + i;
+        if (y < 0 || y >= rows) continue;
+        const x0 = Math.round(t.x), cs = [...line.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")];
+        cs.forEach((ch, i) => { const x = x0 + i; if (x >= 0 && x < cols) over!.set(y * cols + x, [ch, key, esc]); });
+      }
     }
   }
   for (let r = 0; r < rows; r++) {

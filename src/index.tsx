@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 
-import { type AsciiColors, type AsciiTextItem, castHeader, convert, Converted, fgFor, GLYPHS, palette, quantize } from "./convert.js";
+import { type AsciiColors, type AsciiTextItem, blend, castHeader, cellAt, convert, Converted, fgFor, GLYPHS, palette, parseRgb, quantize } from "./convert.js";
 import { createAsciiGl } from "./gl.js";
 
 type Props = { children: React.ReactNode };
@@ -84,14 +84,25 @@ export type AsciiOptions = {
   background: [number, number, number];
   /** Terminal color mode. */
   colors: AsciiColors;
+  /** Grid width in cells. */
+  columns: number;
+  /** Grid height in cells. */
+  rows: number;
+  /** Cell width in composition pixels. A cell is about twice as tall as wide. */
+  cellWidth: number;
+  /** Cell height in composition pixels. */
+  cellHeight: number;
 };
 
-/** Reads the background and color mode in use, after CLI overrides, so a scene can pick colors that suit them.
+/** Reads the background, color mode and grid in use, after CLI overrides, so a scene can pick colors that suit
+ *  them and lay out text by cell.
  *  Scenes are never inverted automatically. Call it inside a component wrapped with {@link ascii}; elsewhere it returns the defaults.
  *  @returns The current options. */
 export const useAsciiOptions = (): AsciiOptions => {
   const { bg, colors } = useContext(Opts);
-  return { background: bg, colors };
+  const [columns, rows] = useGrid();
+  const { width: W, height: H } = useVideoConfig();
+  return { background: bg, colors, columns, rows, cellWidth: W / columns, cellHeight: H / rows };
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one map holds the wrappers for every scene prop type
@@ -111,17 +122,22 @@ export const ascii = <P extends object>(C: React.ComponentType<P>): React.FC<P &
   return wrapped.get(C)!;
 };
 
-// <AsciiText> registers its text here (for the .cast) and portals its DOM into `layer`, above the ASCII canvas.
-const Texts = createContext<{ layer: HTMLElement | null; texts: Map<string, AsciiTextItem> } | null>(null);
+// <AsciiText> registers its text here (for the .cast) and portals its visible DOM into `layer`, above the ASCII canvas.
+// Without x and y, `el` is a hidden copy in the scene, measured at each paint; `origin` is the scene's top element.
+// `el` sits in the scene for every AsciiText, so stacking follows document order; only CSS-placed ones are measured.
+type TextEntry = { item: AsciiTextItem; el: HTMLElement | null; measured: boolean; overlay: HTMLElement | null };
+type TextCtx = { layer: HTMLElement | null; texts: Map<string, TextEntry>; origin: React.RefObject<HTMLDivElement | null> };
+const Texts = createContext<TextCtx | null>(null);
 
 const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) => {
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
-  const texts = useRef(new Map<string, AsciiTextItem>()).current;
-  const ctx = useMemo(() => ({ layer, texts }), [layer, texts]);
+  const texts = useRef(new Map<string, TextEntry>()).current;
+  const origin = useRef<HTMLDivElement>(null);
+  const ctx = useMemo(() => ({ layer, texts, origin }), [layer, texts]);
   const { bg } = useContext(Opts);
   if (!enabled) return <>{children}</>;
   // The scene sits on the background, so a transparent scene matches it.
-  children = <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>{children}</AbsoluteFill>;
+  children = <AbsoluteFill ref={origin} style={{ background: `rgb(${bg.join(",")})` }}>{children}</AbsoluteFill>;
   return (
     <Texts.Provider value={ctx}>
       {HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>}
@@ -130,27 +146,145 @@ const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
   );
 };
 
-/** Text placed on the ASCII grid at cell (x, y), written as real characters into the .cast and drawn on the
- *  background color. Single-width characters only. Without ASCII it renders as plain text at the same place. */
-export const AsciiText: React.FC<AsciiTextItem> = ({ x, y, text, color }) => {
+const shownColor = (c: Rgb, bg: Rgb, colors: AsciiColors): Rgb => {
+  const pal = palette(colors, bg), o = pal && quantize(pal, c[0], c[1], c[2]);
+  return pal ? [pal[o!], pal[o! + 1], pal[o! + 2]] : c;
+};
+
+// Reads each measured <AsciiText>'s cell, color and opacity, and moves its overlay there. Returns the items for convert().
+const placeTexts = ({ texts, origin }: TextCtx, W: number, H: number, cols: number, rows: number, bg: Rgb, colors: AsciiColors) => {
+  const items: AsciiTextItem[] = [];
+  const o = origin.current, box = o?.getBoundingClientRect();
+  // Studio scales the composition with CSS; k maps screen pixels back to composition pixels.
+  const k = box ? W / box.width : 1, cw = W / cols, ch = H / rows;
+  // Later items win in convert(), and they follow document order, so a frame never depends on which element mounted first.
+  const order = [...texts.values()].filter((e) => e.el).sort((a, b) => (a.el!.compareDocumentPosition(b.el!) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  for (const [i, e] of order.entries()) {
+    const el = e.el!;
+    let item: AsciiTextItem | null = e.measured ? null : e.item;
+    if (!e.measured) items.push(e.item);
+    else if (o && box && el.getClientRects().length && getComputedStyle(el.firstElementChild!).visibility !== "hidden") {
+      // The glyph box, not the outer span: a stretched or padded outer box keeps its text where CSS would put it.
+      const r = el.firstElementChild!.getBoundingClientRect();
+      const lines = e.item.text.split("\n");
+      const [x, y] = cellAt(((r.left + r.width / 2 - box.left) * k) / cw, ((r.top + r.height / 2 - box.top) * k) / ch, Math.max(...lines.map((l) => [...l].length)), lines.length);
+      const [c, alpha] = parseRgb(getComputedStyle(el).color);
+      let a = alpha;
+      for (let n: Element | null = el; n && n !== o; n = n.parentElement) a *= +getComputedStyle(n).opacity;
+      // Fully transparent text covers nothing; partly transparent text still covers its cells.
+      if (a > 0) { item = { ...e.item, x, y, color: blend(c, bg, a) }; items.push(item); }
+    }
+    const ov = e.overlay;
+    if (!ov) continue;
+    ov.style.zIndex = `${i + 1}`;
+    if (!e.measured) continue;
+    ov.style.display = item ? "" : "none";
+    if (item) Object.assign(ov.style, { left: `${item.x * cw}px`, top: `${item.y * ch}px`, color: `rgb(${shownColor(item.color!, bg, colors).join(",")})` });
+  }
+  return items;
+};
+
+/** A CSS color string that {@link AsciiText} accepts: rgb() only. Hex, named and hsl() colors from CSS classes
+ *  or parents also work at runtime, because browsers report them as rgb(). */
+export type RgbString = `rgb(${number}, ${number}, ${number})` | `rgb(${number} ${number} ${number})`;
+
+/** Props of {@link AsciiText}. Give both `x` and `y` to place it at a cell, or neither to place it with CSS.
+ *  Giving only one throws a TypeError. */
+export type AsciiTextProps = {
+  /** The characters to write. Single-width characters only. Each "\n" starts a new row at the same column, so one
+   *  element can hold several lines. Spaces cover the scene behind them. */
+  text: string;
+  /** Text color as [r, g, b], each 0 to 255. Any other form throws a TypeError. It beats a color inherited from a
+   *  parent, and `style.color` beats it, as in CSS. */
+  color?: [number, number, number];
+  /** Column of the first character, counted from 0 at the left. Rounded to a whole cell. */
+  x?: number;
+  /** Row, counted from 0 at the top. Rounded to a whole cell. */
+  y?: number;
+  /** CSS for the text, used only without x and y. With x and y, `style`, `className` and parent CSS are ignored. Position, layout, color, opacity and visibility apply, including
+   *  a parent's. Size, rotation and skew do not: each character stays one cell. */
+  style?: Omit<React.CSSProperties, "color"> & {
+    /** Text color. Only rgb() strings type-check. */
+    color?: RgbString;
+  };
+  /** CSS class names, applied like `style`. */
+  className?: string;
+};
+
+/** Text written as real characters into the .cast, drawn on the background color. Without ASCII it renders as plain text.
+ *
+ *  With `x` and `y`, it sits at that cell. Its color defaults to white on dark backgrounds and black on light ones.
+ *
+ *  Without them, it is an inline element in the scene, and CSS places it. It snaps to the grid, centred on its CSS centre, in the row that holds that centre.
+ *  Its color follows CSS, so with no color set anywhere it is black. Opacity fades it toward the background.
+ *  Characters outside the frame are dropped. CSS colors must be rgb(): oklch(), lab() and color() throw a TypeError. */
+export const AsciiText: React.FC<AsciiTextProps> = ({ x, y, text, color, style, className }) => {
   assertRgb("AsciiText color", color);
+  if ((x === undefined) !== (y === undefined)) throw new TypeError("AsciiText needs both x and y, or neither");
   const ctx = useContext(Texts);
   const { bg, colors } = useContext(Opts);
-  const pal = palette(colors, bg), c = color ?? fgFor(bg), o = pal && quantize(pal, c[0], c[1], c[2]);
-  const shown = pal ? [pal[o!], pal[o! + 1], pal[o! + 2]] : c;
   const id = useId();
   const [cols, rows] = useGrid();
   const { width: W, height: H } = useVideoConfig();
-  useLayoutEffect(() => { ctx?.texts.set(id, { x, y, text, color }); });
+  const flow = x === undefined;
+  const measure = useRef<HTMLSpanElement>(null), overlay = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { ctx?.texts.set(id, { item: flow ? { x: 0, y: 0, text } : { x: x!, y: y!, text, color }, el: measure.current, measured: flow, overlay: overlay.current }); });
   useLayoutEffect(() => () => { ctx?.texts.delete(id); }, [ctx, id]);
+  // Hidden until the first paint measures it.
+  useLayoutEffect(() => { if (flow && overlay.current) overlay.current.style.display = "none"; }, [flow, ctx?.layer]);
   const cw = W / cols, ch = H / rows;
-  const el = (
-    <div style={{ position: "absolute", left: Math.round(x) * cw, top: Math.round(y) * ch, height: ch, lineHeight: `${ch}px`, font: `bold ${ch * 0.85}px monospace`, whiteSpace: "pre", color: `rgb(${shown.join(",")})`, background: ctx ? `rgb(${bg.join(",")})` : undefined }}>
-      {[...text].map((c, i) => <span key={i} style={{ display: "inline-block", width: cw, textAlign: "center" }}>{c}</span>)}
+  // Each glyph is clipped to its cell, as in the .cast: wide glyphs like █ would bleed into neighbours or past the frame edge.
+  const cell = { display: "inline-block", position: "relative", width: cw, height: ch, overflow: "hidden", verticalAlign: "top", textAlign: "center" } as const;
+  const font = { display: "inline-flex", flexDirection: "column", lineHeight: `${ch}px`, font: `bold ${ch * 0.85}px monospace`, whiteSpace: "pre" } as const;
+  // A full block fills its whole cell; the font draws it shorter than the cell, which leaves stripes between rows.
+  const back = ctx ? `rgb(${bg.join(",")})` : undefined;
+  const glyphs = text.split("\n").map((line, r) => (
+    <span key={r} style={{ display: "flex", height: ch }}>
+      {[...line].map((c, i) => (c === "█" ? <span key={i} style={{ ...cell, background: "currentColor" }} /> : (
+        <span key={i} style={{ ...cell, background: back }}>{BOX[c] ? boxArms(BOX[c], cw, ch) : LINE_ART.test(c) ? <span style={stretch}>{c}</span> : c}</span>
+      )))}
+    </span>
+  ));
+  const shown = shownColor(color ?? fgFor(bg), bg, colors);
+  const visible = (
+    <div ref={overlay} style={{ position: "absolute", ...font, ...(flow ? {} : { left: Math.round(x!) * cw, top: Math.round(y!) * ch, color: `rgb(${shown.join(",")})` }) }}>
+      {glyphs}
     </div>
   );
-  return ctx ? (ctx.layer ? createPortal(el, ctx.layer) : null) : el;
+  if (flow) {
+    // In the scene: the user's CSS on the outer span, glyphs at one cell each. In ASCII the glyphs are invisible
+    // (opacity 0, so a parent's visibility still shows in their computed style) and the overlay draws them.
+    // inline-flex: exactly one row tall, with no line box around it, and a transform on it works.
+    const copy = (
+      <span ref={measure} className={className} style={{ display: "inline-flex", verticalAlign: "top", color: color && `rgb(${color.join(",")})`, ...style }}>
+        <span style={{ ...font, opacity: ctx ? 0 : undefined }}>{glyphs}</span>
+      </span>
+    );
+    return <>{copy}{ctx?.layer && createPortal(visible, ctx.layer)}</>;
+  }
+  // An empty marker in the scene gives x/y text its place in the stacking order.
+  return ctx ? <><span ref={measure} hidden />{ctx.layer && createPortal(visible, ctx.layer)}</> : visible;
 };
+
+// Light box-drawing glyphs are drawn as lines from the cell centre to its edges, so they join across cells whatever
+// the font. Arms: U(p), D(own), L(eft), R(ight); "r" rounds the corner.
+const BOX: Record<string, string> = {
+  "─": "LR", "│": "UD", "┌": "RD", "┐": "LD", "└": "UR", "┘": "UL", "├": "UDR", "┤": "UDL", "┬": "LRD", "┴": "LRU", "┼": "UDLR",
+  "╭": "RDr", "╮": "LDr", "╰": "URr", "╯": "ULr", "⎿": "UR",
+};
+const boxArms = (arms: string, cw: number, ch: number) => {
+  const t = Math.max(1, Math.round(cw * 0.12)), mx = cw / 2 - t / 2, my = ch / 2 - t / 2;
+  const line = (k: string, st: React.CSSProperties) => <span key={k} style={{ position: "absolute", background: "currentColor", ...st }} />;
+  if (arms.endsWith("r")) {
+    const right = arms.includes("R"), down = arms.includes("D"), b = `${t}px solid currentColor`;
+    return <span style={{ position: "absolute", boxSizing: "border-box", left: right ? mx : 0, top: down ? my : 0, width: cw / 2 + t / 2, height: ch / 2 + t / 2,
+      [down ? "borderTop" : "borderBottom"]: b, [right ? "borderLeft" : "borderRight"]: b, [`border${down ? "Top" : "Bottom"}${right ? "Left" : "Right"}Radius`]: cw / 2 }} />;
+  }
+  return [...arms].map((a) => line(a, a === "U" || a === "D" ? { left: mx, width: t, top: a === "U" ? 0 : my, height: ch / 2 + t / 2 } : { top: my, height: t, left: a === "L" ? 0 : mx, width: cw / 2 + t / 2 }));
+};
+// Other box-drawing and block glyphs are drawn a little larger than their cell and clipped to it, so they meet.
+const LINE_ART = /[\u2500-\u259f]/;
+const stretch = { display: "inline-block", transform: "scale(1.2, 1.3)" } as const;
 
 const HtmlAscii: React.FC<Props> = ({ children }) =>
   getRemotionEnvironment().isRendering ? <RenderAscii>{children}</RenderAscii> : <PreviewAscii>{children}</PreviewAscii>;
@@ -158,6 +292,7 @@ const HtmlAscii: React.FC<Props> = ({ children }) =>
 // Preview: the GPU converts and draws (gl.ts), so pixels never come back to the CPU.
 // Renders always use the CPU path below, which writes the .cast.
 const PreviewAscii: React.FC<Props> = ({ children }) => {
+  const texts = useContext(Texts)!;
   const { width: W, height: H } = useVideoConfig();
   const [cols, rows] = useGrid();
   const { bg, colors } = useContext(Opts);
@@ -175,11 +310,12 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
     const key = `${version.current.frame}:${version.current.renders}`, now = performance.now();
     if (key === painted.current.key && now - painted.current.t < 50) return;
     painted.current = { key, t: now };
+    placeTexts(texts, W, H, cols, rows, bg, colors);
     // Every Chrome with HTML-in-canvas has WebGL2, in software (SwiftShader) when there is no GPU.
     const gl = canvas.getContext("webgl2", { antialias: false, depth: false })!;
     draw.current ??= createAsciiGl(gl, W, H, cols, rows, bg, palette(colors, bg));
     draw.current(() => gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage));
-  }, [W, H, cols, rows, bg, colors]);
+  }, [W, H, cols, rows, bg, colors, texts]);
   return (
     <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>
       <HtmlInCanvas width={W} height={H} onPaint={onPaint}>{children}</HtmlInCanvas>
@@ -199,7 +335,7 @@ const sceneBusy = () => {
 };
 
 const RenderAscii: React.FC<Props> = ({ children }) => {
-  const texts = useContext(Texts)!.texts;
+  const texts = useContext(Texts)!;
   const frame = useCurrentFrame();
   const { width: W, height: H, fps } = useVideoConfig();
   const [cols, rows] = useGrid();
@@ -233,7 +369,7 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
     ctx.drawElementImage(elementImage, 0, 0);
     const px = ctx.getImageData(0, 0, W, H).data;
     // CLI render: convert synchronously and record the .cast frame.
-    const out = convert(px, W, H, cols, rows, texts.values(), { bg, colors });
+    const out = convert(px, W, H, cols, rows, placeTexts(texts, W, H, cols, rows, bg, colors), { bg, colors });
     drawGlyphs(ctx, out, W, H, cols, rows, bg);
     // No newline after the last row: a terminal exactly as tall as the grid would scroll by one line per frame.
     const s = (n === 0 ? "\x1b[2J\x1b[H" : "\x1b[H") + out.ansi.replace(/\r\n$/, "");
@@ -256,6 +392,7 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
 
 // Preview in browsers without HTML-in-canvas: convert the pixels of the scene's own canvases.
 const CanvasAscii: React.FC<Props> = ({ children }) => {
+  const texts = useContext(Texts)!;
   const frame = useCurrentFrame();
   const { width: W, height: H } = useVideoConfig();
   const [cols, rows] = useGrid();
@@ -270,6 +407,7 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
     let id = requestAnimationFrame(() => (id = requestAnimationFrame(paint)));
     const paint = () => {
       continueRender(handle);
+      placeTexts(texts, W, H, cols, rows, bg, colors);
       const box = scene.current!.getBoundingClientRect();
       const sources = [...scene.current!.querySelectorAll("canvas")];
       setHasCanvas(sources.length > 0);
@@ -287,7 +425,7 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
       drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
     };
     return () => { cancelAnimationFrame(id); continueRender(handle); };
-  }, [frame, W, H, cols, rows, bg, colors]);
+  }, [frame, W, H, cols, rows, bg, colors, texts]);
 
   return (
     <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>

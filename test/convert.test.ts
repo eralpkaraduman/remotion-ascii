@@ -105,3 +105,19 @@ test("cast header carries a theme", () => {
     assert.equal(h.env.COLORTERM, colors === "truecolor" ? "truecolor" : undefined);
   }
 });
+
+test("AsciiText placement helpers", async () => {
+  const { cellAt, blend, parseRgb } = await import("../src/convert.ts");
+  // Centre of a 4-char word at x 10.0 starts at 8; float noise at a half-cell must not flip it.
+  assert.deepEqual(cellAt(10, 5.5, 4), [8, 5]);
+  assert.deepEqual(cellAt(10.5 - 1e-9, 5.5, 3), [9, 5]);
+  assert.deepEqual(cellAt(10.5 + 1e-9, 5.5, 3), [9, 5]);
+  assert.deepEqual(cellAt(10, 6, 4, 3), [8, 5]); // 3 rows centred on row boundary 6 start at row 5
+
+  assert.deepEqual(blend([255, 255, 255], [0, 0, 0], 0.5), [128, 128, 128]);
+  assert.deepEqual(blend([200, 0, 0], [0, 0, 100], 1), [200, 0, 0]);
+  assert.deepEqual(parseRgb("rgb(1, 2, 3)"), [[1, 2, 3], 1]);
+  assert.deepEqual(parseRgb("rgba(1, 2, 3, 0.25)"), [[1, 2, 3], 0.25]);
+  assert.deepEqual(parseRgb("rgb(1 2 3 / 50%)"), [[1, 2, 3], 0.5]);
+  assert.throws(() => parseRgb("oklch(0.5 0.1 20)"), TypeError);
+});
