@@ -12,7 +12,7 @@ const SENT = 54; // the request leaves the input box
 const RUN = 66, FAILED = 90, FIXING = 138, DELETE = 183, REMOVED = 198, RERUN = 246, FULL = 270, PASS = 273;
 const DEPLOY = 321, STEPS = [330, 363, 396], STEP = 27, DEPLOYED = 429;
 const BOOM = 480; // midnight: the clock counts real seconds, so this is 16 s after 23:59:44
-const TYPE = 510, REPLY = 573; // the exchange, inside the fire
+const TYPE = 510, REPLY = 546; // the exchange, inside the fire
 const CONSUME = 606, FULL_FIRE = 642, DIE = 652; // the fire takes the whole screen, then burns out
 const SHUT = 668, OFF = 694, ON = 700, OPEN = 708; // the monitor switches off, then on again
 
@@ -103,7 +103,7 @@ const Status: React.FC<{ f: number }> = ({ f }) => {
 // ---- Transcript ----
 const ASK = ["deploy before midnight.", "don't break anything"];
 const COMPLAINT = ["wait what, did you delete tests?", "you shouldn't have"];
-const EXCUSE = "You're abso..."; // the fire gets there before the rest
+const EXCUSE = "You're absolutely right!";
 type Item = { at: number; segs?: Seg[]; box?: string };
 
 const tool = (name: string, color: RgbString): Seg[] => [["● ", color], [name, WHITE]];
@@ -376,7 +376,7 @@ const Exchange: React.FC<{ f: number }> = ({ f }) => {
       {lines.map((line, i) => (
         <At key={i} col={6} row={12 + i}><Line segs={[[i ? "  " : "> ", ORANGE], [line, WHITE], [typed < total && i === cursorLine ? "█" : "", WHITE]]} /></At>
       ))}
-      {f >= REPLY && <At col={6} row={16}><Line segs={[["● ", ORANGE], [EXCUSE.slice(0, f - REPLY + 1), WHITE]]} /></At>}
+      {f >= REPLY && <At col={6} row={16}><Line segs={[["● ", ORANGE], [EXCUSE.slice(0, (f - REPLY + 1) * 2), WHITE]]} /></At>}
     </>
   );
 };
