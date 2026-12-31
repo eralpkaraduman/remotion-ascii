@@ -106,6 +106,19 @@ Leave out `x` and `y` to place the text with CSS instead. It then works like an 
 - `useAsciiOptions()` returns the grid size and cell size, for laying out text by cell.
 - Characters that leave the frame are dropped.
 
+### Boxes
+
+`<AsciiBox>` draws a rectangle with box-drawing characters, written exactly into the `.cast`. Use it for frames, panels and terminal windows around text.
+
+```tsx
+import { AsciiBox, AsciiText } from "remotion-ascii";
+<AsciiBox cols={30} rows={8} border="round" style={{ color: "rgb(150, 160, 190)" }}>
+  <AsciiText text="$ npm test" />
+</AsciiBox>
+```
+
+`cols` and `rows` set the size in cells, border included. `border` is `"round"` (default), `"square"` or `"double"`. The inside stays transparent, so the scene shows through. Add `fill` to cover it with the background color, for text over busy scenery. Children are laid out with CSS inside the border. Like `<AsciiText>`, it takes `style` and `className`, or `x` and `y` for a fixed cell. Draw other shapes in the scene itself.
+
 ## Background and colors
 
 `asciiBackground: [255, 255, 255]` in `defaultProps` sets the scene's background, default black. Pixels that differ from it become glyphs, and the ASCII is drawn on it. `asciiColors` picks the terminal color mode: `"truecolor"` (default), `"256"`, `"16"` or `"none"`. The modes `256` and `16` snap each cell to the nearest xterm color and skip colors too close to the background. `none` writes no color escapes, only black or white text by background.

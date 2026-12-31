@@ -286,6 +286,72 @@ const boxArms = (arms: string, cw: number, ch: number) => {
 const LINE_ART = /[\u2500-\u259f]/;
 const stretch = { display: "inline-block", transform: "scale(1.2, 1.3)" } as const;
 
+/** Line style of {@link AsciiBox}: "round" (╭─╮), "square" (┌─┐) or "double" (╔═╗). */
+export type AsciiBorder = "round" | "square" | "double";
+const BORDERS: Record<AsciiBorder, string> = { round: "╭╮╰╯─│", square: "┌┐└┘─│", double: "╔╗╚╝═║" };
+
+/** Props of {@link AsciiBox}. */
+export type AsciiBoxProps = {
+  /** Width in cells, including the border. At least 2. */
+  cols: number;
+  /** Height in rows, including the border. At least 2. */
+  rows: number;
+  /** Line style. Default "round". */
+  border?: AsciiBorder;
+  /** Border color as [r, g, b], each 0 to 255. Without it the color follows CSS, as for {@link AsciiText}. */
+  color?: [number, number, number];
+  /** Column of the top-left corner. Give both `x` and `y` to place the box at a cell, or neither to place it with CSS. */
+  x?: number;
+  /** Row of the top-left corner. */
+  y?: number;
+  /** CSS for the box when placed without x and y. It is a block `cols` cells wide and `rows` rows tall. */
+  style?: Omit<React.CSSProperties, "color"> & {
+    /** Border color. Only rgb() strings type-check. */
+    color?: RgbString;
+  };
+  /** CSS class names, applied like `style`. */
+  className?: string;
+  /** Cover the inside with the background color, so busy scenery behind does not show through. Default false. */
+  fill?: boolean;
+  /** Content inside the border, laid out with CSS in the inner area. Not used with x and y. */
+  children?: React.ReactNode;
+};
+
+/** A rectangle drawn with box-drawing characters, written exactly into the .cast. Its inside stays transparent, so the
+ *  scene and any children show through, unless `fill` covers it. Use it for frames, panels and terminal windows around {@link AsciiText}. */
+export const AsciiBox: React.FC<AsciiBoxProps> = ({ cols, rows, border = "round", color, x, y, style, className, fill, children }) => {
+  if (!(cols >= 2 && rows >= 2)) throw new TypeError(`AsciiBox needs cols and rows of at least 2, got ${cols}x${rows}`);
+  const [tl, tr, bl, br, h, v] = BORDERS[border];
+  const top = tl + h.repeat(cols - 2) + tr, bottom = bl + h.repeat(cols - 2) + br, side = Array(rows - 2).fill(v).join("\n");
+  // Spaces cover what is behind them, so a block of spaces is the fill.
+  const inside = fill && cols > 2 && side ? Array(rows - 2).fill(" ".repeat(cols - 2)).join("\n") : "";
+  const [gc, gr] = useGrid();
+  const { width: W, height: H } = useVideoConfig();
+  const cw = W / gc, ch = H / gr;
+  if (x !== undefined && y !== undefined) {
+    return (
+      <>
+        {inside && <AsciiText x={x + 1} y={y + 1} text={inside} />}
+        <AsciiText x={x} y={y} text={top} color={color} />
+        {side && <AsciiText x={x} y={y + 1} text={side} color={color} />}
+        {side && <AsciiText x={x + cols - 1} y={y + 1} text={side} color={color} />}
+        <AsciiText x={x} y={y + rows - 1} text={bottom} color={color} />
+      </>
+    );
+  }
+  const edge = (st: React.CSSProperties) => ({ position: "absolute", ...st }) as AsciiTextProps["style"];
+  return (
+    <div className={className} style={{ position: "relative", display: "inline-block", width: cols * cw, height: rows * ch, color: color && `rgb(${color.join(",")})`, ...style }}>
+      {inside && <AsciiText text={inside} style={edge({ left: cw, top: ch })} />}
+      <AsciiText text={top} style={edge({ left: 0, top: 0 })} />
+      {side && <AsciiText text={side} style={edge({ left: 0, top: ch })} />}
+      {side && <AsciiText text={side} style={edge({ right: 0, top: ch })} />}
+      <AsciiText text={bottom} style={edge({ left: 0, bottom: 0 })} />
+      <div style={{ position: "absolute", inset: `${ch}px ${cw}px` }}>{children}</div>
+    </div>
+  );
+};
+
 const HtmlAscii: React.FC<Props> = ({ children }) =>
   getRemotionEnvironment().isRendering ? <RenderAscii>{children}</RenderAscii> : <PreviewAscii>{children}</PreviewAscii>;
 
