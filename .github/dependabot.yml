@@ -6,7 +6,7 @@ updates:
     cooldown: { default-days: 7 }
     groups: { npm: { patterns: ["*"] } }
     # Remotion is pinned on purpose (see scripts/check-remotion.mjs).
-    ignore: [{ dependency-name: remotion }, { dependency-name: "@remotion/*" }]
+    ignore: [{ dependency-name: remotion }, { dependency-name: "@remotion/*" }, { dependency-name: typescript, update-types: ["version-update:semver-major"] }]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
