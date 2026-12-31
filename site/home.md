@@ -2,6 +2,12 @@ Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output i
 
 ## Posts
 
+### [New Year countdown](./posts/new-year.md)
+
+31 December 2026
+
+[New Year countdown](./casts/new-year.cast)
+
 ### [Beach, from dusk to dawn](./posts/beach.md)
 
 29 December 2026
