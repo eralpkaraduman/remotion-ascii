@@ -6,3 +6,4 @@ src/atlas.ts
 docs
 docs-site
 .impeccable/review/
+.DS_Store

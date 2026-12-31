@@ -2,6 +2,18 @@ Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output i
 
 ## Posts
 
+### [Midnight launch](./posts/midnight-launch.md)
+
+31 December 2026
+
+[Midnight launch](./casts/midnight-launch.cast)
+
+### [Cursed deploy](./posts/cursed-deploy.md)
+
+31 December 2026
+
+[Cursed deploy](./casts/cursed-deploy.cast)
+
 ### [New Year countdown](./posts/new-year.md)
 
 31 December 2026

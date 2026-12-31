@@ -1,14 +1,17 @@
 # Demos
 
-Three scenes, each in one file you can copy into your own Remotion project.
+Five scenes, each in one file you can copy into your own Remotion project.
 
 - `Earth` in `src/Earth.tsx` is a spinning Earth with its Moon.
 - `Beach` in `src/Beach.tsx` is a looping sunset, night and sunrise, with a clock drawn by `<AsciiText>`.
 - `MirrorBall` in `src/MirrorBall.tsx` is a New Year countdown that loops, made for vertical video.
+- `CursedDeploy` in `src/CursedDeploy.tsx` is a deploy that goes wrong in a pretend terminal, made for vertical video.
+- `MidnightLaunch` in `src/MidnightLaunch.tsx` is a rocket that builds, explodes and builds again, made for vertical video.
 
 From the repo root run `pnpm install`. Then, in this folder, run `pnpm run studio` to open them in Studio.
 To render a cast, run `pnpm exec remotion-ascii Beach --preset landscape --cols 56`.
 For the New Year loop, run `pnpm exec remotion-ascii MirrorBall --preset vertical`.
+For the other vertical scenes, add `--cols 45` for `CursedDeploy` and `--cols 54` for `MidnightLaunch`.
 
 ## Earth
 
