@@ -45,7 +45,7 @@ Paste these steps into a coding agent to build and render a scene.
 1. If `node_modules/remotion-ascii` is missing in the Remotion project, run `npm i remotion-ascii`. Then read `node_modules/remotion-ascii/README.md`.
 2. Register the scene with `ascii()` and `asciiSchema` and follow the README's scene rules. Done when the user sees the ASCII look they want in Studio.
 3. Render with `npx remotion-ascii <CompositionId> --preset <name>`. Pick the preset from the user's purpose.
-4. Done when you have looked at the output yourself. For an MP4, grab a frame with `npx remotion ffmpeg -ss <sec> -i <file.mp4> -frames:v 1 frame.png` and view it. For a `.cast`, run `asciinema convert -f txt <file.cast> -`.
+4. Done when you have looked at the output yourself. For an MP4, grab a frame with `npx remotion ffmpeg -ss <sec> -i <file.mp4> -frames:v 1 frame.png` and view it. For a `.cast`, run `asciinema convert -f txt <file.cast> -` (asciinema 3+).
 5. Give the user the preview line the render prints. They run it in their own terminal.
 ```
 
@@ -210,7 +210,7 @@ For ratatui, see the example at https://github.com/eralpkaraduman/remotion-ascii
 To parse a `.cast` file directly in your own app:
 
 - Read the file line by line as NDJSON. Line 1 is a JSON header object with `width` and `height`.
-- Each remaining line is an output event `[time, "o", data]` that redraws the full screen. Frame 0 starts with `\x1b[2J\x1b[H`, and later frames start with `\x1b[H`. Strip whichever prefix is present.
+- Each remaining line is an asciicast v2 output event `[time, "o", data]`, where `time` is cumulative seconds from the start, and `data` redraws the full screen. Frame 0 starts with `\x1b[2J\x1b[H`, and later frames start with `\x1b[H`. Strip whichever prefix is present.
 - Rows are separated by `\r\n`. Each row ends with `\x1b[0m`, except in `--colors none`.
 - The last event has empty `data` (`""`). Use its timestamp as the loop duration, and skip drawing it.
 
