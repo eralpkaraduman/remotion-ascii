@@ -127,10 +127,10 @@ const RemotionAscii: React.FC = () => {
     </AbsoluteFill>
   );
 };
-// The second composition is the same art as ASCII all the way, for the post's cast. 90 columns keep the .cast small.
+// The second composition is the same art as ASCII all the way, for the post's cast.
 export const RemotionAsciiComposition: React.FC = () => (
   <>
     <Composition id="remotion-ascii" component={RemotionAscii} width={W} height={H} fps={30} durationInFrames={135} />
-    <Composition id="remotion-ascii-text" component={AsciiArt} schema={asciiSchema} defaultProps={{ ascii: true, asciiColumns: 90 }} width={W} height={H} fps={30} durationInFrames={135} />
+    <Composition id="remotion-ascii-text" component={AsciiArt} schema={asciiSchema} defaultProps={{ ascii: true, asciiColumns: COLS }} width={W} height={H} fps={30} durationInFrames={135} />
   </>
 );
