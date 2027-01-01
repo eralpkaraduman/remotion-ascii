@@ -17,6 +17,8 @@ const OUTPUTS = {
   ".jpg": { seek: true, args: ["-frames:v", "1", "-vf", still, "-q:v", "4"] },
   "-og.gif": { seek: true, maxBytes: 6e5, args: ["-t", "2.5", "-vf", "fps=8,scale=600:315:force_original_aspect_ratio=decrease:flags=lanczos,pad=600:315:-1:-1:black,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none", "-loop", "0"] },
 };
+// A render without --preset has no cast. It also gets <slug>.gif, the whole loop with its transparency, for the README.
+const LOOP_GIF = ["-vf", "fps=8,scale=600:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128", "-loop", "0"];
 const media = resolve("site/media"), casts = resolve("site/casts"), stampFile = join(media, "stamps.json");
 const stamps = existsSync(stampFile) ? JSON.parse(readFileSync(stampFile, "utf8")) : {};
 const all = readdirSync("site/posts").filter((f) => f.endsWith(".md")).map((f) => basename(f, ".md"));
@@ -35,14 +37,14 @@ const readPost = (slug) => {
   const render = meta("render"), at = meta("poster") ?? "0";
   const scene = text.match(/examples\/demos\/src\/\w+\.tsx/)?.[0];
   if (!render || !scene) throw new Error(`site/posts/${slug}.md needs "render:" front matter and a link to its scene file`);
-  const hash = createHash("sha256").update(JSON.stringify([render, at, OUTPUTS]));
+  const args = render.split(" "), cast = args.includes("--preset");
+  const hash = createHash("sha256").update(JSON.stringify([render, at, OUTPUTS, ...(cast ? [] : [LOOP_GIF])]));
   // Dotfiles such as .DS_Store are not in git, and "/" keeps the hash the same on Windows.
   const assets = existsSync("examples/demos/public") ? readdirSync("examples/demos/public", { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => !/(^|\/)\./.test(f)).sort().map((f) => `examples/demos/public/${f}`) : [];
   for (const f of [scene, ...assets]) if (statSync(f).isFile()) hash.update(f).update(readFileSync(f));
-  const args = render.split(" ");
   const files = Object.keys(OUTPUTS).map((ext) => join(media, slug + ext));
-  if (args.includes("--preset")) files.push(join(casts, `${slug}.cast`));
-  return { args, at, files, hash: hash.digest("hex") };
+  files.push(cast ? join(casts, `${slug}.cast`) : join(media, `${slug}.gif`));
+  return { args, cast, at, files, hash: hash.digest("hex") };
 };
 const problems = (slug) => {
   const { files, hash } = readPost(slug);
@@ -67,27 +69,31 @@ mkdirSync(media, { recursive: true });
 console.log(`post-media: ${todo.join(", ") || "nothing to do"}`);
 const writeStamps = () => writeFileSync(stampFile, JSON.stringify(stamps, Object.keys(stamps).sort(), 2) + "\n");
 for (const slug of orphans) {
-  for (const ext of Object.keys(OUTPUTS)) rmSync(join(media, slug + ext), { force: true });
+  for (const ext of [...Object.keys(OUTPUTS), ".gif"]) rmSync(join(media, slug + ext), { force: true });
   rmSync(join(casts, `${slug}.cast`), { force: true });
   delete stamps[slug];
   writeStamps();
   console.log(`post-media: removed ${slug}, its post is gone`);
 }
 for (const slug of todo) {
-  const { args, at, files, hash } = readPost(slug);
+  const { args, cast, at, files, hash } = readPost(slug);
   const tmp = mkdtempSync(join(tmpdir(), "post-media-"));
-  const render = () => args.includes("--preset")
+  const render = () => cast
     ? run("node", [resolve("bin/remotion-ascii.mjs"), ...args, "--out", tmp])
     : run("npx", ["remotion", "render", ...args, join(tmp, "video.mp4")]);
   try { render(); } catch { console.warn(`post-media: ${slug} failed, retrying once`); render(); }
+  const frames = join(tmp, "frames");
+  if (!cast) run("npx", ["remotion", "render", ...args, frames, "--sequence", "--image-format", "png"]);
   const rendered = (ext) => join(tmp, readdirSync(tmp).find((f) => f.endsWith(ext)));
   const source = rendered(".mp4");
   const made = files.map((file) => {
     const out = join(tmp, `out-${basename(file)}`);
     const output = outputOf(file);
-    if (!output) copyFileSync(rendered(".cast"), out);
+    if (file.endsWith(".cast")) copyFileSync(rendered(".cast"), out);
     else {
-      execFileSync("ffmpeg", ["-v", "error", "-y", ...(output.seek ? ["-ss", at] : []), "-i", source, ...output.args, out], { stdio: "inherit" });
+      // Every render without --preset is 30 fps so far.
+      const input = output ? [...(output.seek ? ["-ss", at] : []), "-i", source] : ["-framerate", "30", "-pattern_type", "glob", "-i", join(frames, "*.png")];
+      execFileSync("ffmpeg", ["-v", "error", "-y", ...input, ...(output?.args ?? LOOP_GIF), out], { stdio: "inherit" });
       console.log(`${basename(file)} ${(statSync(out).size / 1e6).toFixed(2)} MB`);
       const problem = sizeProblem(out, basename(file));
       if (problem) throw new Error(problem);

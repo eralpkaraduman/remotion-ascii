@@ -1,10 +1,9 @@
 {
   "name": "demos",
   "private": true,
-  "description": "Demo scenes: the remotion-ascii loop, a spinning Earth with its Moon, a beach sunset, a New Year countdown, a cursed deploy and a rocket launch. CI renders remotion-ascii.gif from the remotion-ascii loop.",
+  "description": "Demo scenes: the remotion-ascii loop, a spinning Earth with its Moon, a beach sunset, a New Year countdown, a cursed deploy and a rocket launch.",
   "scripts": {
     "studio": "remotion studio",
-    "gif": "remotion render remotion-ascii out/remotion-ascii-frames --sequence --image-format png && ffmpeg -v error -y -framerate 30 -i out/remotion-ascii-frames/element-%03d.png -vf \"fps=15,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128\" -loop 0 remotion-ascii.gif",
     "typecheck": "tsc"
   },
   "dependencies": {

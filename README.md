@@ -2,7 +2,7 @@
 
 Documentation (API and CLI): https://remotion-ascii.eralp.dev/
 
-![remotion-ascii: the words turn into ASCII and back](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/remotion-ascii.gif)
+![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii.gif)
 
 Render any Remotion composition as ASCII. `ascii()` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
 

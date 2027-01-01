@@ -29,7 +29,7 @@ To watch the real cast in your terminal (54x27 or larger): `asciinema play --loo
 4. Preview in Studio. Change `asciiColumns` in the props panel to resize the grid.
 5. Render a cast: `npx remotion-ascii Earth --preset square --cols 54`.
 
-The converter matches glyph shapes in scene pixels, so a 384 px render picks worse glyphs. `pnpm run gif` now renders the `remotion-ascii` loop instead, and CI uploads `remotion-ascii.gif` to the `earth-gif` release.
+The converter matches glyph shapes in scene pixels, so a 384 px render picks worse glyphs. The project's own GIF is now the `remotion-ascii` loop, made by `pnpm run post-media` in the repo root.
 
 The `square` preset keeps the grid at 2:1 (54x27), so the globe stays round in a terminal. For a standard 80x24 terminal, use `--cols 48`.
 

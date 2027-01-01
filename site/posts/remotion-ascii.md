@@ -9,7 +9,7 @@ poster: 2
 
 1 January 2027 · 180 columns · 4.5 seconds, looping
 
-![remotion-ascii: the words turn into ASCII and back](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/remotion-ascii.gif)
+![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii.gif)
 
 "remotion" plays as a normal video. Then "-ascii" arrives, and a slanted wipe turns the picture into text. A second wipe turns it back.
 
@@ -17,4 +17,4 @@ Only the right side of each wipe goes through `ascii()`. A CSS `clip-path` shows
 
 The scene is one file you can copy: [examples/demos/src/RemotionAscii.tsx](https://github.com/eralpkaraduman/remotion-ascii/blob/main/examples/demos/src/RemotionAscii.tsx). The Remotion logo in it belongs to Remotion.
 
-To render the GIF, run `pnpm run gif` in `examples/demos` (needs ffmpeg).
+To render the GIF and the rest of this post's media, run `pnpm run post-media remotion-ascii` (needs ffmpeg).

@@ -1,6 +1,6 @@
 // The remotion-ascii loop: "remotion" as a normal video, then "-ascii" arrives and a slanted wipe turns it all into ASCII.
 // The second wipe turns it back, so the loop has no seam. Everything moves from the frame, and the sizes are fixed
-// for 1440x800, so render it at that size (pnpm run gif). Only part of each frame goes through ascii().
+// for 1440x800, so render it at that size (pnpm run post-media remotion-ascii). Only part of each frame goes through ascii().
 import { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, Composition, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { ascii } from "remotion-ascii";
