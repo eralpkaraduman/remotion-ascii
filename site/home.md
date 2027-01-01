@@ -2,7 +2,13 @@
 
 <!-- include:README.md#intro -->
 
-## Posts
+## Use cases
+
+- CLI and TUI intros that play as `.cast` files in a terminal, like [Earth, with its Moon](./posts/earth.md).
+- Terminal-style social videos rendered as vertical MP4s, like [Cursed deploy](./posts/cursed-deploy.md), [Midnight launch](./posts/midnight-launch.md), and [New Year countdown](./posts/new-year.md).
+- Animated README banners exported as looping GIFs, like [remotion-ascii](./posts/remotion-ascii.md).
+
+## Demos
 
 ### [Midnight launch](./posts/midnight-launch.md)
 

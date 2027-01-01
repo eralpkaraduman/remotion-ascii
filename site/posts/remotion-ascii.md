@@ -1,6 +1,6 @@
 ---
 title: remotion-ascii
-group: Posts
+group: Demos
 render: remotion-ascii-text
 loop-gif: remotion-ascii
 poster: 2.5

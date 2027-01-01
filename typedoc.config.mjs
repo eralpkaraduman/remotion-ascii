@@ -2,7 +2,7 @@
 export const root = "https://remotion-ascii.eralp.dev/";
 // Every page shows these in the header, the mobile menu and the footer. Add a social account here and every page gets it.
 const links = {
-  Posts: root,
+  Demos: root,
   Docs: `${root}documents/Guide.html`,
   API: `${root}modules/API.html`,
   GitHub: "https://github.com/eralpkaraduman/remotion-ascii",

@@ -1,6 +1,6 @@
 ---
 title: Beach
-group: Posts
+group: Demos
 render: Beach --preset landscape --cols 56
 poster: 3.5
 ---
