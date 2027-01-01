@@ -13,13 +13,16 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
 const still = "scale='min(720,iw)':-2:flags=lanczos";
+// Ordered so "-hero.mp4"/"-hero.jpg" match before ".mp4"/".jpg" and "-og.gif" matches before ".gif",
+// while keeping the base output keys (".mp4", ".jpg", "-og.gif") in their original order for stamps.json.
 const OUTPUTS = {
+  "-hero.mp4": { loop: true, args: ["-an", "-vf", still, "-c:v", "libx264", "-profile:v", "main", "-level", "4.0", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] },
+  "-hero.jpg": { loop: true, args: ["-frames:v", "1", "-vf", still, "-q:v", "4"] },
   ".mp4": { seek: false, args: ["-an", "-vf", still, "-c:v", "libx264", "-preset", "slow", "-crf", "34", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] },
   ".jpg": { seek: true, args: ["-frames:v", "1", "-vf", still, "-q:v", "4"] },
   "-og.gif": { seek: true, maxBytes: 6e5, args: ["-t", "2.5", "-vf", "fps=8,scale=600:315:force_original_aspect_ratio=decrease:flags=lanczos,pad=600:315:-1:-1:black,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none", "-loop", "0"] },
+  ".gif": { loop: true, args: ["-vf", "fps=8,scale=600:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128", "-loop", "0"] },
 };
-// The loop GIF keeps the PNG frames' transparency, for the README.
-const LOOP_GIF = ["-vf", "fps=8,scale=600:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128", "-loop", "0"];
 const media = resolve("site/media"), casts = resolve("site/casts"), stampFile = join(media, "stamps.json");
 const stamps = existsSync(stampFile) ? JSON.parse(readFileSync(stampFile, "utf8")) : {};
 const all = readdirSync("site/posts").filter((f) => f.endsWith(".md")).map((f) => basename(f, ".md"));
@@ -39,12 +42,14 @@ const readPost = (slug) => {
   const scene = text.match(/examples\/demos\/src\/\w+\.tsx/)?.[0];
   if (!render || !scene) throw new Error(`site/posts/${slug}.md needs "render:" front matter and a link to its scene file`);
   const args = render.split(" ");
-  const hash = createHash("sha256").update(JSON.stringify([render, at, OUTPUTS, ...(loop ? [loop, LOOP_GIF] : [])]));
+  const baseOutputs = Object.fromEntries(Object.entries(OUTPUTS).filter(([, v]) => !v.loop));
+  const loopOutputs = Object.fromEntries(Object.entries(OUTPUTS).filter(([, v]) => v.loop));
+  const hash = createHash("sha256").update(JSON.stringify([render, at, baseOutputs, ...(loop ? [loop, loopOutputs] : [])]));
   // Dotfiles such as .DS_Store are not in git, and "/" keeps the hash the same on Windows.
   const assets = existsSync("examples/demos/public") ? readdirSync("examples/demos/public", { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => !/(^|\/)\./.test(f)).sort().map((f) => `examples/demos/public/${f}`) : [];
   for (const f of [scene, ...assets]) if (statSync(f).isFile()) hash.update(f).update(readFileSync(f));
-  const files = Object.keys(OUTPUTS).map((ext) => join(media, slug + ext));
-  files.push(join(casts, `${slug}.cast`), ...(loop ? [join(media, `${slug}.gif`)] : []));
+  const exts = Object.keys(OUTPUTS).filter((ext) => !OUTPUTS[ext].loop || loop);
+  const files = [...exts.map((ext) => join(media, slug + ext)), join(casts, `${slug}.cast`)];
   return { args, loop, at, files, hash: hash.digest("hex") };
 };
 const problems = (slug) => {
@@ -70,7 +75,7 @@ mkdirSync(media, { recursive: true });
 console.log(`post-media: ${todo.join(", ") || "nothing to do"}`);
 const writeStamps = () => writeFileSync(stampFile, JSON.stringify(stamps, Object.keys(stamps).sort(), 2) + "\n");
 for (const slug of orphans) {
-  for (const ext of [...Object.keys(OUTPUTS), ".gif"]) rmSync(join(media, slug + ext), { force: true });
+  for (const ext of Object.keys(OUTPUTS)) rmSync(join(media, slug + ext), { force: true });
   rmSync(join(casts, `${slug}.cast`), { force: true });
   delete stamps[slug];
   writeStamps();
@@ -96,9 +101,9 @@ for (const slug of todo) {
     const output = outputOf(file);
     if (file.endsWith(".cast")) copyFileSync(rendered(".cast"), out);
     else {
-      // Every loop GIF composition is 30 fps so far.
-      const input = output ? [...(output.seek ? ["-ss", at] : []), "-i", source] : ["-framerate", "30", "-pattern_type", "glob", "-i", join(frames, "*.png")];
-      execFileSync("ffmpeg", ["-v", "error", "-y", ...input, ...(output?.args ?? LOOP_GIF), out], { stdio: "inherit" });
+      // Every loop composition is 30 fps so far.
+      const input = output.loop ? ["-framerate", "30", "-pattern_type", "glob", "-i", join(frames, "*.png")] : [...(output.seek ? ["-ss", at] : []), "-i", source];
+      execFileSync("ffmpeg", ["-v", "error", "-y", ...input, ...output.args, out], { stdio: "inherit" });
       console.log(`${basename(file)} ${(statSync(out).size / 1e6).toFixed(2)} MB`);
       const problem = sizeProblem(out, basename(file));
       if (problem) throw new Error(problem);

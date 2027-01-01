@@ -1,12 +1,8 @@
+[![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii-hero.jpg)](https://remotion-ascii.eralp.dev/documents/remotion-ascii.html)
+
 <!-- include:README.md#intro -->
 
 ## Posts
-
-### [remotion-ascii](./posts/remotion-ascii.md)
-
-1 January 2027
-
-[![remotion-ascii in ASCII art](https://remotion-ascii.eralp.dev/media/remotion-ascii.jpg)](https://remotion-ascii.eralp.dev/documents/remotion-ascii.html)
 
 ### [Midnight launch](./posts/midnight-launch.md)
 
