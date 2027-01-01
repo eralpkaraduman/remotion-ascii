@@ -3,13 +3,14 @@
 .cast-player:has(+ .cast-bar) { margin-bottom: 0.5rem; }
 .cast-player .ap-player { border-radius: 6px; }
 .cast-player img, .cast-player video { display: block; max-width: 100%; max-height: 80vh; width: auto; height: auto; border-radius: 6px; }
-/* Compact controls bar and copyable play command under demo players. */
-.cast-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem; max-width: 720px; }
+/* Compact controls bar and full-size copyable command panel under/inside demo players. */
+.cast-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1.5rem; max-width: 720px; }
 .cast-bar .cast-btn { font: inherit; font-size: 0.85rem; line-height: 1.2; padding: 0.35rem 0.65rem; border-radius: 5px; border: 1px solid var(--color-accent); background: var(--color-background-secondary); color: var(--color-text); cursor: pointer; text-decoration: none; }
 .cast-bar .cast-btn:hover { background: var(--color-background-active); }
 .cast-bar .cast-btn[aria-pressed="true"] { border-color: var(--color-link); color: var(--color-link); font-weight: 600; }
 .cast-note { flex-basis: 100%; font-size: 0.8rem; color: var(--color-text-aside); }
-.cast-cmd { max-width: 720px; margin: 0 0 1.5rem; }
+.cast-cmd-panel { display: grid; place-items: center; min-height: inherit; width: 100%; padding: 2rem 1.5rem; box-sizing: border-box; border-radius: 6px; background: var(--color-background-secondary); border: 1px solid var(--color-accent); }
+.cast-cmd { width: 100%; margin: 0; font-size: 1rem; white-space: pre-wrap; word-break: break-all; }
 /* Home page previews: smaller, clickable, and grouped with their own title and date. */
 .cast-preview { max-width: 480px; margin-top: 0.75rem; }
 .cast-preview a { display: inline-block; }
