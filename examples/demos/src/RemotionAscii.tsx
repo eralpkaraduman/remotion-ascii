@@ -73,11 +73,38 @@ const Art: React.FC = () => {
   );
 };
 const AsciiArt = ascii(Art);
+// The wipe edge, in whole cells, leaning like "/". Both wipes move from past the right side to past the left side.
+const edgeAt = (frame: number) => Math.round(interpolate(frame, frame >= 67 ? [90, 120] : [15, 45], [COLS + ROWS + 2, -3], clamp));
+
+// Debris thrown off the seam: small glyph sparks, and a few large tumbling gibs. Each one comes from a past frame's
+// edge and lives LIFE frames, so it is a pure function of the frame. The second wipe ends LIFE frames before the loop.
+const LIFE = 14;
+const Debris: React.FC = () => {
+  const frame = useCurrentFrame();
+  const bits: React.ReactNode[] = [];
+  for (let age = 0; age < LIFE; age++) {
+    const born = frame - age;
+    if (!((born > 15 && born < 45) || (born > 90 && born < 120))) continue;
+    for (let i = 0; i < 12; i++) {
+      const r = (n: number) => rnd(born * 31 + i, n);
+      const gib = i < 2;
+      const row = r(1) * ROWS;
+      const x = (edgeAt(born) - row) * CW + age * (3 + r(2) * (gib ? 10 : 22));
+      const y = row * CH + age * (r(3) - 0.65) * 14 + 0.6 * age * age;
+      const size = gib ? 34 + r(4) * 18 : 13 + r(4) * 8;
+      const glyph = (gib ? "@#%&" : "*+=:/%#.")[Math.floor(r(5) * (gib ? 4 : 8))];
+      bits.push(
+        <span key={`${born}.${i}`} style={{ position: "absolute", left: x, top: y, font: `bold ${size}px/1 monospace`, color: ["#55b0ff", "#ffffff", "#56d6d0", "#ff6ec7"][Math.floor(r(6) * 4)], opacity: 1 - age / LIFE, transform: `rotate(${age * (r(7) - 0.5) * 40}deg)` }}>{glyph}</span>,
+      );
+    }
+  }
+  return <AbsoluteFill>{bits}</AbsoluteFill>;
+};
+
 const RemotionAscii: React.FC = () => {
-  // The wipe edge, in whole cells, leaning like "/". Both wipes move from past the right side to past the left side.
   const frame = useCurrentFrame();
   const leaving = frame >= 67;
-  const e = Math.round(interpolate(frame, leaving ? [90, 120] : [15, 45], [COLS + ROWS + 2, -3], clamp));
+  const e = edgeAt(frame);
   const rows = Array.from({ length: ROWS }, (_, r) => ({ r, x: (e - r) * CW }));
   const steps = rows.flatMap(({ r, x }) => [`${x}px ${r * CH}px`, `${x}px ${(r + 1) * CH}px`]).join(", ");
   // The card: nothing is painted outside its rounded corners, so PNG frames stay transparent there.
@@ -85,7 +112,9 @@ const RemotionAscii: React.FC = () => {
   return (
     <AbsoluteFill style={{ overflow: "hidden", borderRadius: 72 }}>
       <AbsoluteFill style={{ clipPath: leaving ? right : left }}><Art /></AbsoluteFill>
-      <AbsoluteFill style={{ clipPath: leaving ? left : right }}><AsciiArt ascii asciiColumns={COLS} /></AbsoluteFill>
+      {/* Glyphs cover only part of each cell, so the ASCII side looks darker. Dilating them evens out the brightness. */}
+      <svg width={0} height={0}><filter id="thicken" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB"><feMorphology operator="dilate" radius="1 0" /></filter></svg>
+      <AbsoluteFill style={{ clipPath: leaving ? left : right }}><AbsoluteFill style={{ filter: "url(#thicken)" }}><AsciiArt ascii asciiColumns={COLS} /></AbsoluteFill></AbsoluteFill>
       {/* The seam: a line of glyphs on the same cells as the ASCII grid, over the cut. */}
       {rows.map(({ r, x }) => (
         <div key={r} style={{ position: "absolute", left: x - CW, top: r * CH, width: 2 * CW, height: CH, display: "flex", background: "black", color: "#55b0ff", font: `bold ${CH * 0.85}px/${CH}px monospace` }}>
@@ -93,6 +122,7 @@ const RemotionAscii: React.FC = () => {
           <span style={{ width: CW, textAlign: "center" }}>/</span>
         </div>
       ))}
+      <Debris />
       <AbsoluteFill style={{ borderRadius: 72, border: "4px solid #24405f" }} />
     </AbsoluteFill>
   );
