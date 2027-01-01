@@ -45,4 +45,4 @@ npm i remotion-ascii
 ```
 
 Wrap a composition with `ascii()`, then render a cast with `npx remotion-ascii <CompositionId>`.
-The [Guide](../docs/guide.md) covers setup, and the [API](https://eralpkaraduman.github.io/remotion-ascii/modules/API.html) and [CLI](../docs/cli.md) pages list every option.
+The [Guide](../docs/guide.md) covers setup, and the [API](https://remotion-ascii.eralp.dev/modules/API.html) and [CLI](../docs/cli.md) pages list every option.

@@ -1,5 +1,5 @@
 // TypeDoc builds the whole site: the home page and posts (site/), the Guide and CLI pages, and the API.
-export const root = "https://eralpkaraduman.github.io/remotion-ascii/";
+export const root = "https://remotion-ascii.eralp.dev/";
 // Every page shows these in the header, the mobile menu and the footer. Add a social account here and every page gets it.
 const links = {
   Posts: root,
@@ -10,6 +10,7 @@ const links = {
 
 /** @type {Partial<import("typedoc").TypeDocOptions>} */
 export default {
+  hostedBaseUrl: root, // canonical links and sitemap.xml
   navigationLinks: links,
   sidebarLinks: links,
   hideGenerator: true,

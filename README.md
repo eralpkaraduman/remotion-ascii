@@ -1,6 +1,6 @@
 # remotion-ascii
 
-Documentation (API and CLI): https://eralpkaraduman.github.io/remotion-ascii/
+Documentation (API and CLI): https://remotion-ascii.eralp.dev/
 
 ![remotion-ascii: the words turn into ASCII and back](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/remotion-ascii.gif)
 
