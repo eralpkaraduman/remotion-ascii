@@ -1,4 +1,4 @@
-Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output is real text: it plays in a terminal as an asciinema `.cast`, and also renders to MP4 for social media.
+<!-- include:README.md#intro -->
 
 ## Posts
 
@@ -38,11 +38,10 @@ Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output i
 
 [Earth, with its Moon](./casts/earth.cast)
 
-## Get it
+<!-- include:README.md#Install -->
 
-```sh
-npm i remotion-ascii
-```
+<!-- include:README.md#Use -->
 
-Wrap a composition with `ascii()`, then render a cast with `npx remotion-ascii <CompositionId>`.
-The [Guide](../docs/guide.md) covers setup, and the [API](https://remotion-ascii.eralp.dev/modules/API.html) and [CLI](../docs/cli.md) pages list every option.
+## Learn more
+
+The [Guide](../docs/guide.md) covers Studio preview, presets, `<AsciiText>`, `<AsciiBox>`, and scene rules. The [API](https://remotion-ascii.eralp.dev/modules/API.html) and [CLI](../docs/cli.md) pages list every option.
