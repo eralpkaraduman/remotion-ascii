@@ -6,20 +6,21 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const help = execFileSync(process.execPath, ["bin/remotion-ascii.mjs", "--help"], { encoding: "utf8" });
 const readme = readFileSync("README.md", "utf8");
 
-const extractSection = (source, key) => {
-  if (key === "intro") {
-    const match = source.match(/<!-- intro -->\n([\s\S]*?)\n<!-- \/intro -->/);
-    if (!match) throw new Error('README.md is missing "<!-- intro -->" markers');
-    return match[1].trim();
-  }
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = source.match(new RegExp(`(?:^|\\n)(## ${escaped}\\n[\\s\\S]*?)(?=\\n## |$)`));
-  if (!match) throw new Error(`README.md has no "## ${key}" section`);
-  return match[1].trim();
+const sliceBetween = (text, start, end) => {
+  const a = text.match(start), b = text.indexOf(end, a ? a.index + a[0].length : 0);
+  if (!a || b < 0) throw new Error(`README.md is missing expected section boundary before "${end}"`);
+  return text.slice(a.index + a[0].length, b).trim();
+};
+const sections = {
+  intro: sliceBetween(readme, /!\[[^\]]*\]\([^)]+\)\n+/, "\n## Install"),
+  "install-use": sliceBetween(readme, /(?=\n## Install\n)/, "\n## Studio preview"),
 };
 
 const home = readFileSync("site/home.md", "utf8")
-  .replace(/<!-- include:README\.md#([^>\s]+) -->/g, (_, key) => extractSection(readme, key))
+  .replace(/<!-- include:README\.md#([^>\s]+) -->/g, (_, key) => {
+    if (!sections[key]) throw new Error(`Unknown README include: ${key}`);
+    return sections[key];
+  })
   .replaceAll("](./posts/", "](../site/posts/")
   .replaceAll("](./casts/", "](../site/casts/")
   .replaceAll("](../docs/", "](./");

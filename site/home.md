@@ -6,7 +6,7 @@
 
 1 January 2027
 
-[![remotion-ascii in ASCII art](https://remotion-ascii.eralp.dev/media/remotion-ascii.jpg)](./posts/remotion-ascii.md)
+[![remotion-ascii in ASCII art](https://remotion-ascii.eralp.dev/media/remotion-ascii.jpg)](https://remotion-ascii.eralp.dev/documents/remotion-ascii.html)
 
 ### [Midnight launch](./posts/midnight-launch.md)
 
@@ -38,9 +38,7 @@
 
 [Earth, with its Moon](./casts/earth.cast)
 
-<!-- include:README.md#Install -->
-
-<!-- include:README.md#Use -->
+<!-- include:README.md#install-use -->
 
 ## Learn more
 
