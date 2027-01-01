@@ -1,5 +1,5 @@
-// Replaces a lone .cast link with a poster link on the home page, or a click-to-play video player with a Terminal (asciinema) toggle on post pages.
-// Nothing fetches .mp4 or .cast until the visitor clicks. Only one player plays at a time, and an active player pauses when it leaves the viewport.
+// Replaces a lone .cast link with an autoplaying video preview on the home page, or an autoplaying video player
+// with a Terminal (asciinema) toggle on demo pages. Players pause when they leave the viewport.
 // Without JavaScript the original .cast link stays a download link.
 (() => {
   const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
@@ -24,13 +24,8 @@
     if (active && active !== ctrl) active.pause();
     active = ctrl;
   };
-  const pauseOut = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      const ctrl = e.target._castCtrl;
-      if (!ctrl) continue;
-      ctrl.inView = e.isIntersecting;
-      if (!e.isIntersecting) ctrl.pause();
-    }
+  const viewport = new IntersectionObserver((entries) => {
+    for (const e of entries) e.target._onView?.(e.isIntersecting);
   });
 
   const slots = [...document.querySelectorAll(".tsd-typography p")].filter(
@@ -47,55 +42,80 @@
     slot.classList.add("cast-player");
     if (postHref) {
       slot.classList.add("cast-preview");
-      slot.replaceChildren(el("a", { href: postHref }, el("img", { src: posterUrl, alt, loading: "lazy" })));
+      const img = el("img", { src: posterUrl, alt, loading: "lazy" });
+      slot.replaceChildren(el("a", { href: postHref }, img));
+      if (!still) {
+        let video = null, inView = false;
+        slot._onView = (visible) => {
+          inView = visible;
+          if (visible && !video) {
+            video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, poster: posterUrl, src: mp4Url });
+            video.setAttribute("aria-label", alt);
+            video.addEventListener("canplay", () => {
+              img.replaceWith(video);
+              if (inView) video.play().catch(() => { video.replaceWith(img); video = null; });
+            }, { once: true });
+          } else if (video?.isConnected) {
+            visible ? video.play().catch(() => {}) : video.pause();
+          }
+        };
+        viewport.observe(slot);
+      }
       continue;
     }
 
-    let mode = "poster", video = null, term = null, copyTimer;
-    const playBtn = el("button", { type: "button", className: "cast-poster", ariaLabel: "Play video" }, el("img", { src: posterUrl, alt }), el("span", { className: "cast-play", ariaHidden: "true" }));
-
+    let mode = "video", video = null, term = null, copyTimer, userPaused = false, autoPausing = false;
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
-    const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal" });
+    const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal (asciinema)" });
     const dlLink = el("a", { className: "cast-btn", href: castHref, download: "", textContent: "Download .cast" });
-    const copyBtn = el("button", { type: "button", className: "cast-btn", textContent: "Copy play command" });
     const note = el("span", { className: "cast-note", hidden: true, textContent: "Runs a real terminal emulator (avt) in WASM." });
-    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, dlLink, copyBtn, note);
+    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, dlLink, note);
+    const playCmd = `asciinema play --loop ${castHref}`;
+    const copyBtn = el("button", { type: "button", textContent: "Copy" });
+    const cmdBox = el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn);
 
-    const syncButtons = () => {
-      videoBtn.ariaPressed = String(mode === "video");
-      termBtn.ariaPressed = String(mode === "terminal");
+    const setMode = (next) => {
+      mode = next;
+      videoBtn.setAttribute("aria-pressed", String(mode === "video"));
+      termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
       note.hidden = mode !== "terminal";
     };
     const ctrl = {
       inView: true,
       pause() {
+        autoPausing = true;
         video?.pause();
+        autoPausing = false;
         term?.pause?.();
         if (active === ctrl) active = null;
       },
     };
-    const playVideo = () => {
-      activate(ctrl);
-      if (mode === "video" && video) { video.play().catch(() => {}); return; }
+    const mountVideo = (autoplay) => {
       term?.dispose?.();
       term = null;
-      mode = "video";
-      syncButtons();
+      userPaused = false;
+      setMode("video");
       slot.style.maxWidth = "";
       video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, poster: posterUrl, src: mp4Url });
-      video.addEventListener("play", () => activate(ctrl));
+      video.setAttribute("aria-label", alt);
+      video.addEventListener("play", () => { userPaused = false; activate(ctrl); });
+      video.addEventListener("pause", () => { if (!autoPausing) userPaused = true; });
       slot.replaceChildren(video);
-      video.focus();
-      video.play().catch(() => {});
+      if (autoplay) video.play().catch(() => {});
+    };
+    const playVideo = () => {
+      if (mode === "video" && video) { video.play().catch(() => {}); return; }
+      mountVideo(true);
     };
     const playTerminal = async () => {
       activate(ctrl);
       if (mode === "terminal") { term?.play(); return; }
+      autoPausing = true;
       video?.pause();
+      autoPausing = false;
       video = null;
-      mode = "terminal";
-      syncButtons();
-      slot.replaceChildren(playBtn);
+      setMode("terminal");
+      slot.replaceChildren(el("img", { src: posterUrl, alt }));
       try {
         const [, text] = await Promise.all([
           loadAsciinema(),
@@ -112,29 +132,28 @@
         if (!ctrl.inView && active === ctrl) active = null;
       } catch {
         if (mode !== "terminal") return;
-        mode = "poster";
-        syncButtons();
-        slot.replaceChildren(playBtn);
-        if (active === ctrl) active = null;
+        mountVideo(false);
       }
     };
 
-    playBtn.addEventListener("click", playVideo);
     videoBtn.addEventListener("click", playVideo);
     termBtn.addEventListener("click", playTerminal);
     copyBtn.addEventListener("click", () => {
-      navigator.clipboard.writeText(`asciinema play --loop ${castHref}`).then(() => {
-        copyBtn.textContent = "Copied";
+      navigator.clipboard.writeText(playCmd).then(() => {
+        copyBtn.textContent = "Copied!";
         clearTimeout(copyTimer);
-        copyTimer = setTimeout(() => { copyBtn.textContent = "Copy play command"; }, 1500);
+        copyTimer = setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
       }, () => {});
     });
 
-    syncButtons();
-    slot._castCtrl = ctrl;
-    slot.replaceChildren(playBtn);
-    slot.after(bar);
-    pauseOut.observe(slot);
+    slot._onView = (visible) => {
+      ctrl.inView = visible;
+      if (!visible) ctrl.pause();
+      else if (!still && !userPaused && mode === "video") video?.play().catch(() => {});
+    };
+    mountVideo(false);
+    slot.after(bar, cmdBox);
+    viewport.observe(slot);
   }
   // The home page hero loads in three stages: static still -> fast MP4 -> high-res MP4 (synced on swap).
   // The GIF stays only in the GitHub and npm READMEs; if autoplay is blocked, the static still stays.
