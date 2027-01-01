@@ -1,37 +1,121 @@
-// Turns a paragraph that holds only a link to a .cast file into a live asciinema player.
-// A player loads when it scrolls into view and pauses when it leaves. Without JavaScript the link stays a download link.
-// On the home page a cast under a post title is a preview: it has no controls, and a click opens the post.
+// Replaces a lone .cast link with a poster link on the home page, or a click-to-play video player with a Terminal (asciinema) toggle on post pages.
+// Nothing fetches .mp4 or .cast until the visitor clicks. Only one player plays at a time, and an active player pauses when it leaves the viewport.
+// Without JavaScript the original .cast link stays a download link.
 (() => {
   const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let loading;
-  const load = () => (loading ??= new Promise((resolve) => {
+  const loadAsciinema = () => (loading ??= new Promise((resolve) => {
     const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("asciinema-player.css", base) });
     const js = Object.assign(document.createElement("script"), { src: new URL("asciinema-player.min.js", base), onload: resolve });
     document.head.append(css, js);
   }));
-  const slots = [...document.querySelectorAll(".tsd-typography p")].filter((p) => p.children.length === 1 && p.textContent.trim() === p.firstElementChild.textContent.trim() && p.firstElementChild.matches('a[href$=".cast"]'));
-  const seen = new IntersectionObserver((entries) => entries.forEach(async (e) => {
-    const slot = e.target;
-    if (e.isIntersecting && !slot.player) {
-      await load();
-      const href = slot.querySelector("a").href;
-      const post = slot.previousElementSibling?.previousElementSibling?.matches("h3") && slot.previousElementSibling.previousElementSibling.querySelector("a")?.href;
-      slot.classList.add("cast-player");
-      if (post) {
-        slot.classList.add("cast-preview");
-        slot.addEventListener("click", () => (location.href = post));
-      }
+  const el = (tag, props, ...kids) => {
+    const n = Object.assign(document.createElement(tag), props);
+    n.append(...kids);
+    return n;
+  };
+  let active;
+  const activate = (ctrl) => {
+    if (active && active !== ctrl) active.pause();
+    active = ctrl;
+  };
+  const pauseOut = new IntersectionObserver((entries) => {
+    for (const e of entries) if (!e.isIntersecting) e.target._castCtrl?.pause();
+  });
+
+  const slots = [...document.querySelectorAll(".tsd-typography p")].filter(
+    (p) => p.children.length === 1 && p.textContent.trim() === p.firstElementChild.textContent.trim() && p.firstElementChild.matches('a[href$=".cast"]'),
+  );
+  for (const slot of slots) {
+    const link = slot.firstElementChild;
+    const castHref = link.href;
+    const slug = castHref.match(/([^/]+)\.cast$/)?.[1];
+    if (!slug) continue;
+    const alt = link.textContent.trim();
+    const posterUrl = new URL(`../media/${slug}.jpg`, base).href;
+    const mp4Url = new URL(`../media/${slug}.mp4`, base).href;
+    const postHref = slot.previousElementSibling?.previousElementSibling?.matches("h3") && slot.previousElementSibling.previousElementSibling.querySelector("a")?.href;
+
+    slot.classList.add("cast-player");
+    if (postHref) {
+      slot.classList.add("cast-preview");
+      slot.replaceChildren(el("a", { href: postHref }, el("img", { src: posterUrl, alt, loading: "lazy" })));
+      continue;
+    }
+
+    let mode = "poster", video = null, term = null, copyTimer;
+    const playBtn = el("button", { type: "button", className: "cast-poster" }, el("img", { src: posterUrl, alt }), el("span", { className: "cast-play" }));
+    playBtn.setAttribute("aria-label", "Play video");
+    playBtn.lastChild.setAttribute("aria-hidden", "true");
+
+    const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
+    const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal" });
+    const dlLink = el("a", { className: "cast-btn", href: castHref, download: "", textContent: "Download .cast" });
+    const copyBtn = el("button", { type: "button", className: "cast-btn", textContent: "Copy play command" });
+    const note = el("span", { className: "cast-note", hidden: true, textContent: "Runs a real terminal emulator (avt) in WASM." });
+    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, dlLink, copyBtn, note);
+
+    const syncButtons = () => {
+      videoBtn.setAttribute("aria-pressed", String(mode === "video"));
+      termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
+      note.hidden = mode !== "terminal";
+    };
+    const ctrl = {
+      pause() {
+        video?.pause();
+        term?.pause?.();
+        if (active === ctrl) active = null;
+      },
+    };
+    const playVideo = () => {
+      activate(ctrl);
+      if (mode === "video" && video) { video.play().catch(() => {}); return; }
+      term?.dispose?.();
+      term = null;
+      mode = "video";
+      syncButtons();
+      slot.style.maxWidth = "";
+      video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, poster: posterUrl, src: mp4Url });
+      video.addEventListener("play", () => activate(ctrl));
+      slot.replaceChildren(video);
+      video.play().catch(() => {});
+    };
+    const playTerminal = async () => {
+      activate(ctrl);
+      if (mode === "terminal") { term?.play(); return; }
+      video?.pause();
+      video = null;
+      mode = "terminal";
+      syncButtons();
+      const [, headerLine] = await Promise.all([loadAsciinema(), fetch(castHref).then((r) => r.text()).then((t) => t.split("\n", 1)[0])]);
+      if (mode !== "terminal") return;
       // A tall (vertical) cast would run past the fold at full width, so cap its width to fit 80% of the screen height.
       // The player draws a cell about 0.6 em wide and 1.333 em tall, and sizes its font from the width.
-      const { width: cols, height: rows } = JSON.parse((await (await fetch(href)).text()).split("\n", 1)[0]);
+      const { width: cols, height: rows } = JSON.parse(headerLine);
+      slot.style.maxWidth = "";
       slot.style.maxWidth = `min(${getComputedStyle(slot).maxWidth}, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
       slot.replaceChildren();
-      slot.player = window.AsciinemaPlayer.create(href, slot, { autoPlay: !still, loop: true, fit: "width", controls: post ? false : "auto", poster: "npt:0:1" });
+      term = window.AsciinemaPlayer.create(castHref, slot, { autoPlay: !still, loop: true, fit: "width", controls: "auto", poster: "npt:0:1" });
+    };
 
-    } else if (slot.player && !still) e.isIntersecting ? slot.player.play() : slot.player.pause();
-  }));
-  slots.forEach((s) => seen.observe(s));
+    playBtn.addEventListener("click", playVideo);
+    videoBtn.addEventListener("click", playVideo);
+    termBtn.addEventListener("click", playTerminal);
+    copyBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(`asciinema play --loop ${castHref}`).then(() => {
+        copyBtn.textContent = "Copied";
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => { copyBtn.textContent = "Copy play command"; }, 1500);
+      }, () => {});
+    });
+
+    syncButtons();
+    slot._castCtrl = ctrl;
+    slot.replaceChildren(playBtn);
+    slot.after(bar);
+    pauseOut.observe(slot);
+  }
   // The home page hero loads in three stages: static still -> fast MP4 -> high-res MP4 (synced on swap).
   // The GIF stays only in the GitHub and npm READMEs; if autoplay is blocked, the static still stays.
   const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
