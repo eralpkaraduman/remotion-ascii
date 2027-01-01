@@ -37,6 +37,20 @@ Open Remotion Studio to see the ASCII live. Then render from the project root:
 npx remotion-ascii <CompositionId> --preset <name>
 ```
 
+## Agent prompt
+
+Paste these steps into a coding agent to build and render a scene.
+
+```text
+1. If `node_modules/remotion-ascii` is missing in the Remotion project, run `npm i remotion-ascii`. Then read `node_modules/remotion-ascii/README.md`.
+2. Register the scene with `ascii()` and `asciiSchema` and follow the README's scene rules. Done when the user sees the ASCII look they want in Studio.
+3. Render with `npx remotion-ascii <CompositionId> --preset <name>`. Pick the preset from the user's purpose.
+4. Done when you have looked at the output yourself. For an MP4, grab a frame with `npx remotion ffmpeg -ss <sec> -i <file.mp4> -frames:v 1 frame.png` and view it. For a `.cast`, run `asciinema convert -f txt <file.cast> -`.
+5. Give the user the preview line the render prints. They run it in their own terminal.
+```
+
+For Remotion's own agent skills, see the [Remotion AI skills docs](https://www.remotion.dev/docs/ai/skills).
+
 ## Studio preview
 
 ![Remotion Studio playing a scene: the ascii checkbox is turned off and on, then asciiColumns changes](https://remotion-ascii.eralp.dev/media/studio.gif)
@@ -192,6 +206,15 @@ No font is bundled. The terminal font draws the glyphs of a `.cast`.
 ## Playing a `.cast` in an app
 
 For ratatui, see the example at https://github.com/eralpkaraduman/remotion-ascii/tree/main/examples/ratatui-cast. It loads the file with `Cast::load` and draws `cast.frame_at(elapsed)`. For the web, use the `asciinema-player` npm package.
+
+To parse a `.cast` file directly in your own app:
+
+- Read the file line by line as NDJSON. Line 1 is a JSON header object with `width` and `height`.
+- Each remaining line is an output event `[time, "o", data]` that redraws the full screen. Frame 0 starts with `\x1b[2J\x1b[H`, and later frames start with `\x1b[H`. Strip whichever prefix is present.
+- Rows are separated by `\r\n`. Each row ends with `\x1b[0m`, except in `--colors none`.
+- The last event has empty `data` (`""`). Use its timestamp as the loop duration, and skip drawing it.
+
+To keep embedded `.cast` files small, use a `tui` preset (`tui` or `tui-small`), pass fewer `--cols`, or render with `--colors 256`.
 
 ## License
 
