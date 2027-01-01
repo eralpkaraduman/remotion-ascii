@@ -5,9 +5,13 @@
   const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let loading;
-  const loadAsciinema = () => (loading ??= new Promise((resolve) => {
+  const loadAsciinema = () => (loading ??= new Promise((resolve, reject) => {
     const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("asciinema-player.css", base) });
-    const js = Object.assign(document.createElement("script"), { src: new URL("asciinema-player.min.js", base), onload: resolve });
+    const js = Object.assign(document.createElement("script"), {
+      src: new URL("asciinema-player.min.js", base),
+      onload: resolve,
+      onerror: () => { loading = null; css.remove(); js.remove(); reject(new Error("asciinema-player failed to load")); },
+    });
     document.head.append(css, js);
   }));
   const el = (tag, props, ...kids) => {
