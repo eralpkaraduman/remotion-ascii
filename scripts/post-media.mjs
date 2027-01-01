@@ -15,11 +15,19 @@ const still = "scale='min(720,iw)':-2:flags=lanczos";
 const OUTPUTS = {
   ".mp4": { seek: false, args: ["-an", "-vf", still, "-c:v", "libx264", "-preset", "slow", "-crf", "34", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] },
   ".jpg": { seek: true, args: ["-frames:v", "1", "-vf", still, "-q:v", "4"] },
-  "-og.gif": { seek: true, args: ["-t", "4", "-vf", "fps=8,scale=600:315:force_original_aspect_ratio=decrease:flags=lanczos,pad=600:315:-1:-1:black,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none", "-loop", "0"] },
+  "-og.gif": { seek: true, maxBytes: 6e5, args: ["-t", "2.5", "-vf", "fps=8,scale=600:315:force_original_aspect_ratio=decrease:flags=lanczos,pad=600:315:-1:-1:black,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none", "-loop", "0"] },
 };
 const media = resolve("site/media"), casts = resolve("site/casts"), stampFile = join(media, "stamps.json");
 const stamps = existsSync(stampFile) ? JSON.parse(readFileSync(stampFile, "utf8")) : {};
-const all = readdirSync("site/posts").map((f) => basename(f, ".md"));
+const all = readdirSync("site/posts").filter((f) => f.endsWith(".md")).map((f) => basename(f, ".md"));
+const outputOf = (file) => OUTPUTS[Object.keys(OUTPUTS).find((ext) => file.endsWith(ext))];
+// Link previews (WhatsApp) skip images over 600 KB, so the GIF has a lower cap than the rest.
+const sizeProblem = (file, name = basename(file)) => {
+  const { size } = statSync(file), max = outputOf(name)?.maxBytes ?? 3e6;
+  return size === 0 ? `${name} is empty` : size > max ? `${name} is over ${max / 1e6} MB` : undefined;
+};
+// Posts that were rendered once and have since been renamed or deleted.
+const orphans = Object.keys(stamps).filter((slug) => !all.includes(slug));
 
 const readPost = (slug) => {
   const text = readFileSync(`site/posts/${slug}.md`, "utf8");
@@ -28,7 +36,8 @@ const readPost = (slug) => {
   const scene = text.match(/examples\/demos\/src\/\w+\.tsx/)?.[0];
   if (!render || !scene) throw new Error(`site/posts/${slug}.md needs "render:" front matter and a link to its scene file`);
   const hash = createHash("sha256").update(JSON.stringify([render, at, OUTPUTS]));
-  const assets = existsSync("examples/demos/public") ? readdirSync("examples/demos/public", { recursive: true }).sort().map((f) => join("examples/demos/public", f)) : [];
+  // Dotfiles such as .DS_Store are not in git, and "/" keeps the hash the same on Windows.
+  const assets = existsSync("examples/demos/public") ? readdirSync("examples/demos/public", { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => !/(^|\/)\./.test(f)).sort().map((f) => `examples/demos/public/${f}`) : [];
   for (const f of [scene, ...assets]) if (statSync(f).isFile()) hash.update(f).update(readFileSync(f));
   const args = render.split(" ");
   const files = Object.keys(OUTPUTS).map((ext) => join(media, slug + ext));
@@ -40,13 +49,13 @@ const problems = (slug) => {
   return [
     ...(stamps[slug] === hash ? [] : ["inputs changed"]),
     ...files.filter((f) => !existsSync(f)).map((f) => `missing ${basename(f)}`),
-    ...files.filter((f) => !f.endsWith(".cast") && existsSync(f) && statSync(f).size > 3e6).map((f) => `${basename(f)} is over 3 MB`),
+    ...files.filter((f) => !f.endsWith(".cast") && existsSync(f)).map((f) => sizeProblem(f)).filter(Boolean),
   ];
 };
 
 const argv = process.argv.slice(2);
 if (argv.includes("--check")) {
-  const bad = all.flatMap((slug) => problems(slug).map((p) => `${slug}: ${p}`));
+  const bad = [...all.flatMap((slug) => problems(slug).map((p) => `${slug}: ${p}`)), ...orphans.map((slug) => `${slug}: its post is gone, but its media is still here`)];
   if (bad.length) console.error(`${bad.join("\n")}\nRun "pnpm run post-media" and commit the output.`);
   process.exit(bad.length ? 1 : 0);
 }
@@ -56,6 +65,14 @@ const named = argv.filter((a) => a !== "--all");
 const todo = named.length ? named : all.filter((slug) => argv.includes("--all") || problems(slug).length);
 mkdirSync(media, { recursive: true });
 console.log(`post-media: ${todo.join(", ") || "nothing to do"}`);
+const writeStamps = () => writeFileSync(stampFile, JSON.stringify(stamps, Object.keys(stamps).sort(), 2) + "\n");
+for (const slug of orphans) {
+  for (const ext of Object.keys(OUTPUTS)) rmSync(join(media, slug + ext), { force: true });
+  rmSync(join(casts, `${slug}.cast`), { force: true });
+  delete stamps[slug];
+  writeStamps();
+  console.log(`post-media: removed ${slug}, its post is gone`);
+}
 for (const slug of todo) {
   const { args, at, files, hash } = readPost(slug);
   const tmp = mkdtempSync(join(tmpdir(), "post-media-"));
@@ -67,18 +84,18 @@ for (const slug of todo) {
   const source = rendered(".mp4");
   const made = files.map((file) => {
     const out = join(tmp, `out-${basename(file)}`);
-    const output = OUTPUTS[Object.keys(OUTPUTS).find((ext) => file.endsWith(ext))];
+    const output = outputOf(file);
     if (!output) copyFileSync(rendered(".cast"), out);
     else {
       execFileSync("ffmpeg", ["-v", "error", "-y", ...(output.seek ? ["-ss", at] : []), "-i", source, ...output.args, out], { stdio: "inherit" });
-      const mb = statSync(out).size / 1e6;
-      console.log(`${basename(file)} ${mb.toFixed(2)} MB`);
-      if (mb > 3) throw new Error(`${basename(file)} is over 3 MB`);
+      console.log(`${basename(file)} ${(statSync(out).size / 1e6).toFixed(2)} MB`);
+      const problem = sizeProblem(out, basename(file));
+      if (problem) throw new Error(problem);
     }
     return [out, file];
   });
   for (const [out, file] of made) copyFileSync(out, file);
   stamps[slug] = hash;
-  writeFileSync(stampFile, JSON.stringify(stamps, Object.keys(stamps).sort(), 2) + "\n");
+  writeStamps();
   rmSync(tmp, { recursive: true });
 }

@@ -6,10 +6,16 @@ import { root } from "../typedoc.config.mjs";
 
 const { description } = JSON.parse(readFileSync("package.json", "utf8"));
 // "render:" front matter is unique to a post, so it leads from a built page back to the post's file name.
-const slugs = new Map(readdirSync("site/posts").map((f) => [readFileSync(`site/posts/${f}`, "utf8").match(/^render: (.+)$/m)?.[1], f.replace(".md", "")]));
+const slugs = new Map(readdirSync("site/posts").filter((f) => f.endsWith(".md")).map((f) => [readFileSync(`site/posts/${f}`, "utf8").match(/^render: (.+)$/m)?.[1], f.replace(".md", "")]));
 const slugOf = (page) => slugs.get(page.model.frontmatter?.render);
 
 const meta = (property, content) => JSX.createElement("meta", { property, content: String(content) });
+
+// The video's size, from the MP4's track header: Facebook wants it beside og:video.
+const videoSize = (slug) => {
+  const mp4 = readFileSync(`site/media/${slug}.mp4`), box = mp4.indexOf("tkhd") - 4, end = box + mp4.readUInt32BE(box);
+  return { width: mp4.readUInt16BE(end - 8), height: mp4.readUInt16BE(end - 4) };
+};
 
 export function load(app) {
   app.renderer.hooks.on("head.end", ({ page }) => {
@@ -25,7 +31,7 @@ export function load(app) {
       meta("og:image:width", 600),
       meta("og:image:height", 315),
       JSX.createElement("meta", { name: "twitter:card", content: "summary_large_image" }),
-      ...(video ? [meta("og:type", "video.other"), meta("og:video", video), meta("og:video:secure_url", video), meta("og:video:type", "video/mp4")] : [meta("og:type", "website")]),
+      ...(video ? [meta("og:type", "video.other"), meta("og:video", video), meta("og:video:secure_url", video), meta("og:video:type", "video/mp4"), meta("og:video:width", videoSize(slug).width), meta("og:video:height", videoSize(slug).height)] : [meta("og:type", "website")]),
     );
   });
   app.renderer.hooks.on("content.end", ({ page }) =>
