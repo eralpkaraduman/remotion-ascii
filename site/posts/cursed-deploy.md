@@ -1,6 +1,8 @@
 ---
 title: Cursed Deploy
 group: Posts
+render: CursedDeploy --preset vertical --cols 45
+poster: 18.5
 ---
 
 # Cursed deploy

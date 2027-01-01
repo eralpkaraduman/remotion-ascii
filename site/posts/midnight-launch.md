@@ -1,6 +1,8 @@
 ---
 title: Midnight Launch
 group: Posts
+render: MidnightLaunch --preset vertical --cols 54
+poster: 6
 ---
 
 # Midnight launch

@@ -1,6 +1,8 @@
 ---
 title: Earth
 group: Posts
+render: Earth --preset square --cols 54
+poster: 0
 ---
 
 # Earth, with its Moon

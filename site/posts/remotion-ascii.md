@@ -1,6 +1,8 @@
 ---
 title: remotion-ascii
 group: Posts
+render: remotion-ascii
+poster: 2
 ---
 
 # remotion-ascii

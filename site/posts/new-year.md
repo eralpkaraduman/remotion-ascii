@@ -1,6 +1,8 @@
 ---
 title: New Year
 group: Posts
+render: MirrorBall --preset vertical --cols 54
+poster: 4
 ---
 
 # New Year countdown

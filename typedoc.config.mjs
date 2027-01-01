@@ -24,6 +24,7 @@ export default {
     "src/index.tsx"
   ],
   "out": "docs-site",
+  "plugin": ["./site/plugin.mjs"],
   "name": "remotion-ascii",
   "readme": "site/home.md",
   "projectDocuments": [

@@ -1,6 +1,8 @@
 ---
 title: Beach
 group: Posts
+render: Beach --preset landscape --cols 56
+poster: 3.5
 ---
 
 # Beach, from dusk to dawn

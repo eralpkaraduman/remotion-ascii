@@ -6,6 +6,8 @@ import { dirname, join, relative } from "node:path";
 import { root } from "../typedoc.config.mjs";
 
 const out = "docs-site";
+// TypeDoc hard-codes "Documentation for <name>" as every page's description.
+const { description } = JSON.parse(readFileSync("package.json", "utf8"));
 const esc = root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 for (const f of readdirSync(out, { recursive: true }).filter((f) => f.endsWith(".html"))) {
   const file = join(out, f);
@@ -13,5 +15,5 @@ for (const f of readdirSync(out, { recursive: true }).filter((f) => f.endsWith("
     const rel = relative(dirname(f), path || "index.html") || "index.html";
     return `${attr}="${rel.split("\\").join("/")}`;
   });
-  writeFileSync(file, html);
+  writeFileSync(file, html.replace(/(<meta name="description" content=")[^"]*/, (_, tag) => tag + description.replaceAll('"', "&quot;")));
 }
