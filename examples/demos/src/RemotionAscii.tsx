@@ -3,7 +3,7 @@
 // for 1440x800, so render it at that size (pnpm run post-media remotion-ascii). Only part of each frame goes through ascii().
 import { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, Composition, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { ascii } from "remotion-ascii";
+import { ascii, asciiSchema } from "remotion-ascii";
 
 // Remotion's logo, from packages/brand in github.com/remotion-dev/remotion (light variant). It belongs to Remotion.
 const LOGO = {
@@ -127,4 +127,10 @@ const RemotionAscii: React.FC = () => {
     </AbsoluteFill>
   );
 };
-export const RemotionAsciiComposition: React.FC = () => <Composition id="remotion-ascii" component={RemotionAscii} width={W} height={H} fps={30} durationInFrames={135} />;
+// The second composition is the same art as ASCII all the way, for the post's cast. 90 columns keep the .cast small.
+export const RemotionAsciiComposition: React.FC = () => (
+  <>
+    <Composition id="remotion-ascii" component={RemotionAscii} width={W} height={H} fps={30} durationInFrames={135} />
+    <Composition id="remotion-ascii-text" component={AsciiArt} schema={asciiSchema} defaultProps={{ ascii: true, asciiColumns: 90 }} width={W} height={H} fps={30} durationInFrames={135} />
+  </>
+);

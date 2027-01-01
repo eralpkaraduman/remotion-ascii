@@ -12,3 +12,4 @@
 @media (min-width: 770px) and (max-width: 1199px) {
   .page-menu, .site-menu { max-height: none; }
 }
+.tsd-typography a > video { display: block; max-width: 100%; }
