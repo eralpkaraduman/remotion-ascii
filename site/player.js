@@ -21,7 +21,12 @@
     active = ctrl;
   };
   const pauseOut = new IntersectionObserver((entries) => {
-    for (const e of entries) if (!e.isIntersecting) e.target._castCtrl?.pause();
+    for (const e of entries) {
+      const ctrl = e.target._castCtrl;
+      if (!ctrl) continue;
+      ctrl.inView = e.isIntersecting;
+      if (!e.isIntersecting) ctrl.pause();
+    }
   });
 
   const slots = [...document.querySelectorAll(".tsd-typography p")].filter(
@@ -45,9 +50,7 @@
     }
 
     let mode = "poster", video = null, term = null, copyTimer;
-    const playBtn = el("button", { type: "button", className: "cast-poster" }, el("img", { src: posterUrl, alt }), el("span", { className: "cast-play" }));
-    playBtn.setAttribute("aria-label", "Play video");
-    playBtn.lastChild.setAttribute("aria-hidden", "true");
+    const playBtn = el("button", { type: "button", className: "cast-poster", ariaLabel: "Play video" }, el("img", { src: posterUrl, alt }), el("span", { className: "cast-play", ariaHidden: "true" }));
 
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
     const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal" });
@@ -57,11 +60,12 @@
     const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, dlLink, copyBtn, note);
 
     const syncButtons = () => {
-      videoBtn.setAttribute("aria-pressed", String(mode === "video"));
-      termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
+      videoBtn.ariaPressed = String(mode === "video");
+      termBtn.ariaPressed = String(mode === "terminal");
       note.hidden = mode !== "terminal";
     };
     const ctrl = {
+      inView: true,
       pause() {
         video?.pause();
         term?.pause?.();
@@ -88,15 +92,28 @@
       video = null;
       mode = "terminal";
       syncButtons();
-      const [, headerLine] = await Promise.all([loadAsciinema(), fetch(castHref).then((r) => r.text()).then((t) => t.split("\n", 1)[0])]);
-      if (mode !== "terminal") return;
-      // A tall (vertical) cast would run past the fold at full width, so cap its width to fit 80% of the screen height.
-      // The player draws a cell about 0.6 em wide and 1.333 em tall, and sizes its font from the width.
-      const { width: cols, height: rows } = JSON.parse(headerLine);
-      slot.style.maxWidth = "";
-      slot.style.maxWidth = `min(${getComputedStyle(slot).maxWidth}, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
-      slot.replaceChildren();
-      term = window.AsciinemaPlayer.create(castHref, slot, { autoPlay: !still, loop: true, fit: "width", controls: "auto", poster: "npt:0:1" });
+      try {
+        const [, text] = await Promise.all([
+          loadAsciinema(),
+          fetch(castHref).then((r) => { if (!r.ok) throw new Error(r.statusText); return r.text(); }),
+        ]);
+        if (mode !== "terminal") return;
+        // A tall (vertical) cast would run past the fold at full width, so cap its width to fit 80% of the screen height.
+        // The player draws a cell about 0.6 em wide and 1.333 em tall, and sizes its font from the width.
+        const { width: cols, height: rows } = JSON.parse(text.split("\n", 1)[0]);
+        slot.style.maxWidth = "";
+        slot.style.maxWidth = `min(${getComputedStyle(slot).maxWidth}, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
+        slot.replaceChildren();
+        term = window.AsciinemaPlayer.create({ data: text }, slot, { autoPlay: ctrl.inView, loop: true, fit: "width", controls: "auto", poster: "npt:0:1" });
+        term.addEventListener("play", () => activate(ctrl));
+        if (!ctrl.inView && active === ctrl) active = null;
+      } catch {
+        if (mode !== "terminal") return;
+        mode = "poster";
+        syncButtons();
+        slot.replaceChildren(playBtn);
+        if (active === ctrl) active = null;
+      }
     };
 
     playBtn.addEventListener("click", playVideo);
