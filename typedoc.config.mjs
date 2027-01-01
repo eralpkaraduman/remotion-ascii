@@ -15,7 +15,7 @@ export default {
   hideGenerator: true,
   customFooterHtml:
     "remotion-ascii renders Remotion scenes as ASCII text, for terminals and social video. " +
-    "Install with <code>npm i github:eralpkaraduman/remotion-ascii</code>. " +
+    "Install with <code>npm i remotion-ascii</code>. " +
     Object.entries(links).map(([name, href]) => `<a href="${href}">${name}</a>`).join(" · ") +
     " · MIT licence.",
 

@@ -1,18 +1,17 @@
 name: Release
-# Push a tag that matches package.json's version, e.g. v0.1.0, to publish to the GitHub npm registry.
+# Push a tag that matches package.json's version, e.g. v0.2.0, to stage a publish on npmjs.org.
+# Approve the staged version on npmjs.com with 2FA to make it live.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  packages: write
+  contents: write # gh release create
+  id-token: write # npm trusted publishing (OIDC)
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    env:
-      NODE_AUTH_TOKEN: ${{ github.token }} # setup-node v7 no longer sets a placeholder; .npmrc reads it in every step
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -20,8 +19,8 @@ jobs:
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 24
-          registry-url: https://npm.pkg.github.com
+          node-version: 24 # bundles npm 11.19+, which has trusted and staged publishing
+          registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: pnpm install --frozen-lockfile
@@ -29,8 +28,8 @@ jobs:
         env:
           GL_BUDGET_MS: 50 # SwiftShader, as in ci.yml
           CONVERT_BUDGET_MS: 15 # shared runners are slow, as in ci.yml
-      # The GitHub registry only takes scoped names; the repo keeps the short one.
-      - run: npm pkg set name=@eralpkaraduman/remotion-ascii && pnpm publish --no-git-checks # pnpm turns catalog: into real versions
+      # pnpm pack turns catalog: into real versions; npm does the OIDC staged publish.
+      - run: pnpm pack && npm stage publish ./remotion-ascii-*.tgz
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

@@ -35,7 +35,7 @@ Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output i
 ## Get it
 
 ```sh
-npm i github:eralpkaraduman/remotion-ascii
+npm i remotion-ascii
 ```
 
 Wrap a composition with `ascii()`, then render a cast with `npx remotion-ascii <CompositionId>`.

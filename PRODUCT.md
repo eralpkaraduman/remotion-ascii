@@ -35,7 +35,7 @@ The output is real text, not a filter: casts play in a terminal, and `<AsciiText
 - Every page has a header with Posts, Docs, API and GitHub links; on phones they sit in the menu.
 - Shared links live in one object in `typedoc.config.mjs`, feeding the header, the menu and the footer. Social accounts are undecided; likely Instagram, YouTube, TikTok and X.
 - Posts play real `.cast` files with the asciinema web player. No video fallback.
-- Install: `npm i github:eralpkaraduman/remotion-ascii`, or the GitHub npm registry as `@eralpkaraduman/remotion-ascii`. Licence: MIT.
+- Install: `npm i remotion-ascii` from npmjs.org. Licence: MIT.
 
 ## Evidence on Hand
 
