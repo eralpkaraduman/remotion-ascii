@@ -32,10 +32,14 @@
     } else if (slot.player && !still) e.isIntersecting ? slot.player.play() : slot.player.pause();
   }));
   slots.forEach((s) => seen.observe(s));
-  // The remotion-ascii preview is a still that becomes its video once the video can play. The page never waits for it.
-  if (!still) for (const img of document.querySelectorAll('.tsd-typography img[src$="media/remotion-ascii.jpg"]')) {
-    const video = Object.assign(document.createElement("video"), { muted: true, loop: true, autoplay: true, playsInline: true, src: img.src.replace(/jpg$/, "mp4") });
-    video.setAttribute("aria-label", img.alt);
-    video.addEventListener("canplay", () => img.replaceWith(video), { once: true });
+  // The home page hero starts as a static still, swaps to the looping MP4 once it can play, and falls back to the GIF if autoplay is blocked.
+  const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
+  if (hero) {
+    const video = Object.assign(document.createElement("video"), { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto", poster: hero.src, src: hero.src.replace(/\.jpg$/, ".mp4") });
+    video.setAttribute("aria-label", hero.alt);
+    video.addEventListener("canplay", () => {
+      hero.replaceWith(video);
+      video.play().catch(() => { hero.src = hero.src.replace(/-hero\.jpg$/, ".gif"); video.replaceWith(hero); });
+    }, { once: true });
   }
 })();
