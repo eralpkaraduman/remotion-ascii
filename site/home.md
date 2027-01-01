@@ -6,7 +6,7 @@ Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output i
 
 1 January 2027
 
-![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii.gif)
+[![remotion-ascii in ASCII art](https://remotion-ascii.eralp.dev/media/remotion-ascii.jpg)](./posts/remotion-ascii.md)
 
 ### [Midnight launch](./posts/midnight-launch.md)
 

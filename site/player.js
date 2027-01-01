@@ -32,4 +32,10 @@
     } else if (slot.player && !still) e.isIntersecting ? slot.player.play() : slot.player.pause();
   }));
   slots.forEach((s) => seen.observe(s));
+  // The remotion-ascii preview is a still that becomes its video once the video can play. The page never waits for it.
+  if (!still) for (const img of document.querySelectorAll('.tsd-typography img[src$="media/remotion-ascii.jpg"]')) {
+    const video = Object.assign(document.createElement("video"), { muted: true, loop: true, autoplay: true, playsInline: true, src: img.src.replace(/jpg$/, "mp4") });
+    video.setAttribute("aria-label", img.alt);
+    video.addEventListener("canplay", () => img.replaceWith(video), { once: true });
+  }
 })();
