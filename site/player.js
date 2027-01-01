@@ -32,14 +32,26 @@
     } else if (slot.player && !still) e.isIntersecting ? slot.player.play() : slot.player.pause();
   }));
   slots.forEach((s) => seen.observe(s));
-  // The home page hero starts as a static still, swaps to the looping MP4 once it can play, and falls back to the GIF if autoplay is blocked.
+  // The home page hero loads in three stages: static still -> fast MP4 -> high-res MP4 (synced on swap).
+  // The GIF stays only in the GitHub and npm READMEs; if autoplay is blocked, the static still stays.
   const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
   if (hero) {
-    const video = Object.assign(document.createElement("video"), { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto", poster: hero.src, src: hero.src.replace(/\.jpg$/, ".mp4") });
-    video.setAttribute("aria-label", hero.alt);
-    video.addEventListener("canplay", () => {
-      hero.replaceWith(video);
-      video.play().catch(() => { hero.src = hero.src.replace(/-hero\.jpg$/, ".gif"); video.replaceWith(hero); });
+    const makeVideo = (src) => {
+      const v = Object.assign(document.createElement("video"), { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto", poster: hero.src, src });
+      v.setAttribute("aria-label", hero.alt);
+      return v;
+    };
+    const fast = makeVideo(hero.src.replace(/\.jpg$/, ".mp4"));
+    fast.addEventListener("canplay", () => {
+      hero.replaceWith(fast);
+      fast.play().then(() => {
+        const hd = makeVideo(hero.src.replace(/\.jpg$/, "-hd.mp4"));
+        hd.addEventListener("canplaythrough", () => {
+          hd.currentTime = fast.currentTime;
+          fast.replaceWith(hd);
+          hd.play().catch(() => hd.replaceWith(fast));
+        }, { once: true });
+      }, () => fast.replaceWith(hero));
     }, { once: true });
   }
 })();

@@ -12,5 +12,5 @@
 @media (min-width: 770px) and (max-width: 1199px) {
   .page-menu, .site-menu { max-height: none; }
 }
-.tsd-typography a[href$="remotion-ascii.html"]:has(> :is(img, video)) { display: block; max-width: 720px; aspect-ratio: 9 / 5; border-radius: 5% / 9%; overflow: hidden; }
+.tsd-typography a[href$="remotion-ascii.html"]:has(> :is(img, video)) { display: block; max-width: 720px; aspect-ratio: 3 / 2; border-radius: 5.33% / 8%; overflow: hidden; }
 .tsd-typography a[href$="remotion-ascii.html"] > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
