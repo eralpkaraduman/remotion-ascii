@@ -1,6 +1,5 @@
-// The remotion-ascii loop: "remotion" as a normal video, then "-ascii" arrives and a slanted wipe turns it all into ASCII.
-// The second wipe turns it back, so the loop has no seam. Everything moves from the frame, and the sizes are fixed
-// for 1440x800, so render it at that size (pnpm run post-media remotion-ascii). Only part of each frame goes through ascii().
+// The remotion-ascii loop: a stationary Remotion logo emits thick fluid triangle light waves, while "remotion" and
+// "-ascii" wave across a 3:2 (1200x800) frame and wipe between normal video and 120x40 ASCII. Render at 1200x800.
 import { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, Composition, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { ascii, asciiSchema } from "remotion-ascii";
@@ -26,65 +25,117 @@ const Background: React.FC = () => {
   useLayoutEffect(() => {
     const c = ref.current!.getContext("2d")!;
     c.clearRect(0, 0, W, H);
-    // Four-point stars.
-    for (let i = 0; i < 14; i++) {
-      const x = (((i + rnd(i, 1) * 0.6) / 14) * W - t * W * (1 + (i % 2)) + 2 * W) % W, y = rnd(i, 2) * (H - 170) + 20;
-      const r = 30 + 18 * rnd(i, 3), in_ = r * 0.25;
-      c.globalAlpha = 0.9 + 0.1 * Math.sin(TAU * (t * 3 + i / 7));
-      c.fillStyle = ["#ff6ec7", "#6dff8a", "#b993ff", "#ff7a66"][i % 4];
+    c.globalCompositeOperation = "lighter";
+
+    const cx = W * 0.5, cy = H * 0.5;
+    const outerPath = new Path2D(LOGO.outer);
+    const middlePath = new Path2D(LOGO.middle);
+    const innerPath = new Path2D(LOGO.inner);
+
+    // Thick, fluid Remotion-triangle light waves that grow wider and softer as they expand outward.
+    const waveColors = ["25,150,255", "65,245,225", "225,75,225"];
+    for (let i = 0; i < 3; i++) {
+      const p = (t + i / 3) % 1;
+      const scale = 0.8 + p * 3.0;
+      const alpha = Math.sin(p * Math.PI) * 0.72;
+      c.save();
+      c.filter = `blur(${Math.round(18 + p * 32)}px)`;
+      c.translate(cx, cy);
+      c.scale(scale, scale);
+      c.translate(-175, -212);
+      c.lineJoin = "round";
+      c.strokeStyle = `rgba(${waveColors[i]},${alpha})`;
+      c.lineWidth = 48 + p * 32;
+      c.stroke(outerPath);
+      c.restore();
+    }
+
+    // Large drifting plasma orbs blending additively with the fluid logo waves.
+    const orbs = [
+      { x: W * (0.22 + 0.16 * Math.sin(TAU * t)), y: H * (0.24 + 0.14 * Math.cos(TAU * t)), r: 300, rgb: "30,145,255", a: 0.52 },
+      { x: W * (0.78 + 0.15 * Math.cos(TAU * t)), y: H * (0.76 + 0.14 * Math.sin(TAU * t)), r: 300, rgb: "60,245,220", a: 0.52 },
+      { x: W * (0.5 + 0.34 * Math.sin(TAU * (t + 0.25))), y: H * (0.82 + 0.1 * Math.cos(TAU * t * 2)), r: 270, rgb: "245,80,210", a: 0.52 },
+      { x: W * (0.5 - 0.32 * Math.cos(TAU * t)), y: H * (0.18 + 0.1 * Math.sin(TAU * t * 2)), r: 260, rgb: "160,90,255", a: 0.48 },
+    ];
+    for (const o of orbs) {
+      const rg = c.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+      rg.addColorStop(0, `rgba(${o.rgb},${o.a})`);
+      rg.addColorStop(0.45, `rgba(${o.rgb},${o.a * 0.45})`);
+      rg.addColorStop(1, `rgba(${o.rgb},0)`);
+      c.fillStyle = rg;
       c.beginPath();
-      c.moveTo(x, y - r);
-      for (const [dx, dy] of [[r, 0], [0, r], [-r, 0], [0, -r]]) c.quadraticCurveTo(x + (dx ? Math.sign(dx) : -Math.sign(dy)) * in_, y + (dy ? Math.sign(dy) : Math.sign(dx)) * in_, x + dx, y + dy);
+      c.arc(o.x, o.y, o.r, 0, TAU);
       c.fill();
     }
-    c.globalAlpha = 1;
-    ["#2b8be0", "#56d6d0"].forEach((color, w) => {
-      c.strokeStyle = color; c.lineWidth = 30; c.beginPath();
-      for (let x = 0; x <= W; x += 10) c.lineTo(x, H - 110 + w * 62 + 30 * Math.sin(TAU * (x / 640 + t * (w + 1))));
-      c.stroke();
-    });
+
+    // Stationary center Remotion logo pulsing softly in place.
+    c.globalCompositeOperation = "source-over";
+    c.filter = "none";
+    const pulse = 0.5 + 0.5 * Math.sin(TAU * t * 2);
+    c.save();
+    c.translate(cx, cy);
+    c.scale(1.18, 1.18);
+    c.translate(-175, -212);
+    c.globalAlpha = 0.4 + 0.15 * pulse;
+    c.fillStyle = "#BBDDFC";
+    c.fill(outerPath);
+    c.globalAlpha = 0.5 + 0.15 * pulse;
+    c.fillStyle = "#55B0FF";
+    c.fill(middlePath);
+    c.globalAlpha = 0.65 + 0.15 * pulse;
+    c.fillStyle = "#0B84F3";
+    c.fill(innerPath);
+    c.restore();
   });
   return <canvas ref={ref} width={W} height={H} style={{ position: "absolute", inset: 0 }} />;
 };
 
-const W = 1440, H = 800;
-const COLS = 180, ROWS = 50, CW = W / COLS, CH = H / ROWS;
-const TEXT_X = 300;
+const W = 1200, H = 800, FRAMES = 180;
+const COLS = 120, ROWS = 40, CW = W / COLS, CH = H / ROWS;
+const IN_START = 8, IN_END = 38, OUT_START = 134, OUT_END = 164;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) } as const;
-// 0 = Remotion logo alone, 1 = "-ascii" in place. Starts and ends at 0, so the loop has no seam.
-const useArrived = () => interpolate(useCurrentFrame(), [15, 45, 90, 120], [0, 1, 1, 0], clamp);
+// 0 = Remotion alone, 1 = "-ascii" in place. Starts and ends at 0, so the loop has no seam.
+const useArrived = () => interpolate(useCurrentFrame(), [IN_START, IN_END, OUT_START, OUT_END], [0, 1, 1, 0], clamp);
+const useSlide = () => interpolate(useCurrentFrame(), [IN_START, IN_END, OUT_START, OUT_END], [W, 0, 0, -W], clamp);
 
-const useSlide = () => interpolate(useCurrentFrame(), [15, 45, 90, 120], [W, 0, 0, -W], clamp);
-const word: React.CSSProperties = { position: "absolute", left: TEXT_X, font: "900 240px/260px Arial, sans-serif", letterSpacing: 4, color: "white", whiteSpace: "pre", WebkitTextStroke: "20px black", paintOrder: "stroke fill" };
+const word: React.CSSProperties = { position: "absolute", left: 0, right: 0, textAlign: "center", font: "900 245px/245px Arial, sans-serif", letterSpacing: 10, color: "white", whiteSpace: "pre", WebkitTextStroke: "40px black", paintOrder: "stroke fill", filter: "drop-shadow(0 0 18px black)" };
+const WaveWord: React.FC<{ text: string; phase?: number; style: React.CSSProperties }> = ({ text, phase = 0, style }) => {
+  const t = useCurrentFrame() / useVideoConfig().durationInFrames;
+  return (
+    <div style={style}>
+      {[...text].map((ch, i) => (
+        <span key={i} style={{ display: "inline-block", transform: `translateY(${Math.sin(TAU * (t * 2 - i * 0.12 + phase)) * 14}px)` }}>
+          {ch}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 const Art: React.FC = () => {
   const p = useArrived();
   const slide = useSlide();
   return (
     <AbsoluteFill style={{ background: "black" }}>
       <Background />
-      <svg viewBox="0 0 410 425" width={170} height={176} style={{ position: "absolute", top: (H - 176) / 2, left: 110, filter: "drop-shadow(0 0 14px black) drop-shadow(0 0 14px black)" }}>
-        <path d={LOGO.outer} fill="#E7F3FE" />
-        <path d={LOGO.middle} fill="#BBDDFC" />
-        <path d={LOGO.inner} fill="#0B84F3" />
-      </svg>
-      <div style={{ ...word, top: interpolate(p, [0, 1], [(H - 260) / 2, 130]) }}>remotion</div>
-      <div style={{ ...word, top: 370, color: "rgb(255,200,0)", transform: `translateX(${slide}px)` }}>-ascii</div>
+      <WaveWord text="remotion" style={{ ...word, top: interpolate(p, [0, 1], [(H - 245) / 2, 110]) }} />
+      <WaveWord text="-ascii" phase={0.35} style={{ ...word, top: 410, color: "rgb(255,200,0)", transform: `translateX(${slide}px)` }} />
     </AbsoluteFill>
   );
 };
 const AsciiArt = ascii(Art);
 // The wipe edge, in whole cells, leaning like "/". Both wipes move from past the right side to past the left side.
-const edgeAt = (frame: number) => Math.round(interpolate(frame, frame >= 67 ? [90, 120] : [15, 45], [COLS + ROWS + 2, -3], clamp));
+const edgeAt = (frame: number) => Math.round(interpolate(frame, frame >= 86 ? [OUT_START, OUT_END] : [IN_START, IN_END], [COLS + ROWS + 2, -3], clamp));
 
 // Debris thrown off the seam: small glyph sparks, and a few large tumbling gibs. Each one comes from a past frame's
-// edge and lives LIFE frames, so it is a pure function of the frame. The second wipe ends LIFE frames before the loop.
+// edge and lives LIFE frames, so it is a pure function of the frame. The second wipe ends LIFE+ frames before the loop.
 const LIFE = 14;
 const Debris: React.FC = () => {
   const frame = useCurrentFrame();
   const bits: React.ReactNode[] = [];
   for (let age = 0; age < LIFE; age++) {
     const born = frame - age;
-    if (!((born > 15 && born < 45) || (born > 90 && born < 120))) continue;
+    if (!((born > IN_START && born < IN_END) || (born > OUT_START && born < OUT_END))) continue;
     for (let i = 0; i < 12; i++) {
       const r = (n: number) => rnd(born * 31 + i, n);
       const gib = i < 2;
@@ -103,18 +154,16 @@ const Debris: React.FC = () => {
 
 const RemotionAscii: React.FC = () => {
   const frame = useCurrentFrame();
-  const leaving = frame >= 67;
+  const leaving = frame >= 86;
   const e = edgeAt(frame);
   const rows = Array.from({ length: ROWS }, (_, r) => ({ r, x: (e - r) * CW }));
   const steps = rows.flatMap(({ r, x }) => [`${x}px ${r * CH}px`, `${x}px ${(r + 1) * CH}px`]).join(", ");
   // The card: nothing is painted outside its rounded corners, so PNG frames stay transparent there.
   const left = `polygon(0px 0px, ${steps}, 0px ${H}px)`, right = `polygon(${W}px 0px, ${steps}, ${W}px ${H}px)`;
   return (
-    <AbsoluteFill style={{ overflow: "hidden", borderRadius: 72 }}>
+    <AbsoluteFill style={{ overflow: "hidden", borderRadius: 64 }}>
       <AbsoluteFill style={{ clipPath: leaving ? right : left }}><Art /></AbsoluteFill>
-      {/* Glyphs cover only part of each cell, so the ASCII side looks darker. Dilating them evens out the brightness. */}
-      <svg width={0} height={0}><filter id="thicken" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB"><feMorphology operator="dilate" radius="1 0" /></filter></svg>
-      <AbsoluteFill style={{ clipPath: leaving ? left : right }}><AbsoluteFill style={{ filter: "url(#thicken)" }}><AsciiArt ascii asciiColumns={COLS} /></AbsoluteFill></AbsoluteFill>
+      <AbsoluteFill style={{ clipPath: leaving ? left : right }}><AsciiArt ascii asciiColumns={COLS} /></AbsoluteFill>
       {/* The seam: a line of glyphs on the same cells as the ASCII grid, over the cut. */}
       {rows.map(({ r, x }) => (
         <div key={r} style={{ position: "absolute", left: x - CW, top: r * CH, width: 2 * CW, height: CH, display: "flex", background: "black", color: "#55b0ff", font: `bold ${CH * 0.85}px/${CH}px monospace` }}>
@@ -123,14 +172,14 @@ const RemotionAscii: React.FC = () => {
         </div>
       ))}
       <Debris />
-      <AbsoluteFill style={{ borderRadius: 72, border: "4px solid #24405f" }} />
+      <AbsoluteFill style={{ borderRadius: 64, border: "4px solid #24405f" }} />
     </AbsoluteFill>
   );
 };
 // The second composition is the same art as ASCII all the way, for the post's cast.
 export const RemotionAsciiComposition: React.FC = () => (
   <>
-    <Composition id="remotion-ascii" component={RemotionAscii} width={W} height={H} fps={30} durationInFrames={135} />
-    <Composition id="remotion-ascii-text" component={AsciiArt} schema={asciiSchema} defaultProps={{ ascii: true, asciiColumns: COLS }} width={W} height={H} fps={30} durationInFrames={135} />
+    <Composition id="remotion-ascii" component={RemotionAscii} width={W} height={H} fps={30} durationInFrames={FRAMES} />
+    <Composition id="remotion-ascii-text" component={AsciiArt} schema={asciiSchema} defaultProps={{ ascii: true, asciiColumns: COLS }} width={W} height={H} fps={30} durationInFrames={FRAMES} />
   </>
 );

@@ -179,6 +179,8 @@ The preset overrides width and height, so a scene must hold up at every aspect r
 - Give the scene the same background as `asciiBackground` (default black). Anything that differs from it becomes ink.
 - Drive all motion from `frame / durationInFrames`. The last frame then leads into the first, and the loop is invisible.
 - Use big, high-contrast shapes. A cell covers about 8x16 px of the scene, so smaller detail disappears.
+- For large converted text, use wide letter spacing (1 to 2 cells between letters) and avoid tilting letters, so glyphs stay distinct and letter holes stay open.
+- For brighter, clearer glyphs on video, use fewer columns (bigger cells) rather than pixel-dilation filters like `feMorphology`, which smear glyphs together at normal sizes and have no effect on `.cast` files.
 - Glyph weight follows brightness, so a dark or saturated fill such as pure red draws as thin glyphs. Use bright colors for shapes that should read as solid.
 - Put a plate in the background color behind text that sits over a busy background.
 - For `@remotion/three` scenes, add `Config.setChromiumOpenGlRenderer("angle")` to `remotion.config.ts`.
