@@ -35,11 +35,9 @@
   for (const slot of slots) {
     const link = slot.firstElementChild;
     const castHref = link.href;
-    const slug = castHref.match(/([^/]+)\.cast$/)?.[1];
-    if (!slug) continue;
     const alt = link.textContent.trim();
-    const posterUrl = new URL(`../media/${slug}.jpg`, base).href;
-    const mp4Url = new URL(`../media/${slug}.mp4`, base).href;
+    const posterUrl = castHref.replace(/\.cast$/, ".jpg");
+    const mp4Url = castHref.replace(/\.cast$/, ".mp4");
     const postHref = slot.previousElementSibling?.previousElementSibling?.matches("h3") && slot.previousElementSibling.previousElementSibling.querySelector("a")?.href;
 
     slot.classList.add("cast-player");
@@ -83,6 +81,7 @@
       video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, poster: posterUrl, src: mp4Url });
       video.addEventListener("play", () => activate(ctrl));
       slot.replaceChildren(video);
+      video.focus();
       video.play().catch(() => {});
     };
     const playTerminal = async () => {
@@ -92,6 +91,7 @@
       video = null;
       mode = "terminal";
       syncButtons();
+      slot.replaceChildren(playBtn);
       try {
         const [, text] = await Promise.all([
           loadAsciinema(),
@@ -100,9 +100,8 @@
         if (mode !== "terminal") return;
         // A tall (vertical) cast would run past the fold at full width, so cap its width to fit 80% of the screen height.
         // The player draws a cell about 0.6 em wide and 1.333 em tall, and sizes its font from the width.
-        const { width: cols, height: rows } = JSON.parse(text.split("\n", 1)[0]);
-        slot.style.maxWidth = "";
-        slot.style.maxWidth = `min(${getComputedStyle(slot).maxWidth}, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
+        const { width: cols, height: rows } = JSON.parse(text.slice(0, text.indexOf("\n")));
+        slot.style.maxWidth = `min(720px, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
         slot.replaceChildren();
         term = window.AsciinemaPlayer.create({ data: text }, slot, { autoPlay: ctrl.inView, loop: true, fit: "width", controls: "auto", poster: "npt:0:1" });
         term.addEventListener("play", () => activate(ctrl));
