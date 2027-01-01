@@ -11,9 +11,18 @@ const { description } = JSON.parse(readFileSync("package.json", "utf8"));
 const esc = root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 for (const f of readdirSync(out, { recursive: true }).filter((f) => f.endsWith(".html"))) {
   const file = join(out, f);
-  const html = readFileSync(file, "utf8").replace(new RegExp(`(?<!rel="canonical" )(href|src)="${esc}([^"#?]*)`, "g"), (_, attr, path) => {
-    const rel = relative(dirname(f), path || "index.html") || "index.html";
-    return `${attr}="${rel.split("\\").join("/")}`;
-  });
-  writeFileSync(file, html.replace(/(<meta name="description" content=")[^"]*/, (_, tag) => tag + description.replaceAll('"', "&quot;")));
+  let html = readFileSync(file, "utf8")
+    .replace(new RegExp(`(?<!rel="canonical" )(href|src)="${esc}([^"#?]*)`, "g"), (_, attr, path) => {
+      const rel = relative(dirname(f), path || "index.html") || "index.html";
+      return `${attr}="${rel.split("\\").join("/")}`;
+    })
+    .replace(/(<meta name="description" content=")[^"]*/, (_, tag) => tag + description.replaceAll('"', "&quot;"))
+    // TypeDoc hides the entire body for up to 500ms while navigation.js loads, making the page look blank.
+    .replace(/document\.body\.style\.display="none";setTimeout\([^<]+(?=<\/script>)/, "");
+  if (f === "index.html") {
+    html = html
+      .replace("</head>", '<link rel="preload" as="image" href="media/remotion-ascii-hero.jpg" fetchpriority="high"/></head>')
+      .replace('<img src="media/remotion-ascii-hero.jpg"', '<img src="media/remotion-ascii-hero.jpg" width="1200" height="800" fetchpriority="high" decoding="sync"');
+  }
+  writeFileSync(file, html);
 }

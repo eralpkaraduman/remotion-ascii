@@ -4,6 +4,44 @@
 (() => {
   const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // The home page hero loads in three seamless stacked stages: static still -> fast MP4 -> high-res MP4.
+  // Videos mount inside the hero link (hidden until playing) so Safari loads them eagerly and never flashes blank.
+  const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
+  if (hero) {
+    const box = hero.parentElement;
+    const makeVideo = (src, onReady) => {
+      const v = Object.assign(document.createElement("video"), { className: "hero-hidden", muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto" });
+      v.setAttribute("muted", "");
+      v.setAttribute("playsinline", "");
+      v.setAttribute("webkit-playsinline", "");
+      v.setAttribute("aria-label", hero.alt);
+      v.addEventListener("canplay", onReady, { once: true });
+      v.src = src;
+      box.append(v);
+      return v;
+    };
+    const fast = makeVideo(hero.src.replace(/\.jpg$/, ".mp4"), () => {
+      fast.play().then(() => {
+        fast.classList.remove("hero-hidden");
+        const hd = makeVideo(hero.src.replace(/\.jpg$/, "-hd.mp4"), () => {
+          const reveal = () => hd.play().then(() => {
+            hd.classList.remove("hero-hidden");
+            fast.remove();
+            hero.remove();
+          }, () => hd.remove());
+          const target = fast.currentTime;
+          if (target > 0.05) {
+            hd.addEventListener("seeked", reveal, { once: true });
+            hd.currentTime = target;
+          } else {
+            reveal();
+          }
+        });
+      }, () => fast.remove());
+    });
+  }
+
   let loading;
   const loadAsciinema = () => (loading ??= new Promise((resolve, reject) => {
     const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("asciinema-player.css", base) });
@@ -171,27 +209,5 @@
     mountVideo(false);
     slot.after(bar);
     viewport.observe(slot);
-  }
-  // The home page hero loads in three stages: static still -> fast MP4 -> high-res MP4 (synced on swap).
-  // The GIF stays only in the GitHub and npm READMEs; if autoplay is blocked, the static still stays.
-  const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
-  if (hero) {
-    const makeVideo = (src) => {
-      const v = Object.assign(document.createElement("video"), { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto", poster: hero.src, src });
-      v.setAttribute("aria-label", hero.alt);
-      return v;
-    };
-    const fast = makeVideo(hero.src.replace(/\.jpg$/, ".mp4"));
-    fast.addEventListener("canplay", () => {
-      hero.replaceWith(fast);
-      fast.play().then(() => {
-        const hd = makeVideo(hero.src.replace(/\.jpg$/, "-hd.mp4"));
-        hd.addEventListener("canplaythrough", () => {
-          hd.currentTime = fast.currentTime;
-          fast.replaceWith(hd);
-          hd.play().catch(() => hd.replaceWith(fast));
-        }, { once: true });
-      }, () => fast.replaceWith(hero));
-    }, { once: true });
   }
 })();
