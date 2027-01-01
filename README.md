@@ -29,30 +29,86 @@ import { ascii, asciiSchema } from "remotion-ascii";
 <Composition id="Intro" component={ascii(Intro)} schema={asciiSchema} defaultProps={{ ascii: true, asciiColors: "truecolor" }} width={1280} height={768} fps={30} durationInFrames={90} />
 ```
 
-Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. With your own schema, use `mySchema.extend(asciiSchema.shape)`. Write `defaultProps` inline so Studio can save changes to it. Add `asciiColumns: 80` to `defaultProps` to set the grid width in cells. Studio then shows it as a number field. Rows follow from the frame's shape, with cells twice as tall as wide. Without it, each cell is 8x16 px. The CLI presets set their own grid.
+With your own schema, use `mySchema.extend(asciiSchema.shape)`.
+
+Open Remotion Studio to see the ASCII live. Then render from the project root:
+
+```
+npx remotion-ascii <CompositionId> --preset <name>
+```
+
+## Studio preview
+
+![Remotion Studio playing a scene: the ascii checkbox is turned off and on, then asciiColumns changes](https://remotion-ascii.eralp.dev/media/studio.gif)
+
+Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. `asciiColumns`, `asciiBackground` and `asciiColors` are props too. Write `defaultProps` inline so Studio can save changes to them.
+
+`asciiColumns: 80` sets the grid width in cells, and Studio shows it as a number field. Rows follow from the frame's shape, with cells twice as tall as wide. Without it, each cell is 8x16 px. The CLI ignores it, because its presets set the grid.
 
 Keep compositions small for a fast preview. Capture cost grows with the pixel count, and the ASCII grid needs only 8x16 px per cell. For an 80x24 terminal intro, use 640x384.
 
 The Studio preview converts and draws on the GPU (WebGL2). Renders convert on the CPU, so the `.cast` output never depends on the GPU.
 
-Render from the project root:
+### Browsers
+
+In Chrome, remotion-ascii captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
+
+Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML around them is not converted. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas shows unchanged.
+
+## Export options
 
 ```
-npx remotion-ascii <CompositionId> --preset <name> [--loops N] [--out DIR]
+npx remotion-ascii <CompositionId> [--preset NAME] [--cols N] [--loops N] [--bg R,G,B] [--colors MODE] [--out DIR]
 ```
 
-After a render from Studio's render button, run `npx remotion-ascii join <CompositionId>` to join its frames into `out/<CompositionId>.cast`.
+The command writes an asciicast v2 `.cast` file, and an MP4 for the social presets. The composition needs `ascii: true` in its `defaultProps`. Without it, the command finds no frames and stops.
 
 | Preset | Grid | Output |
 | --- | --- | --- |
 | `tui` | 80x24 | `.cast` only |
 | `tui-small` | 60x15 | `.cast` only |
-| `square` | 120x60 | `.cast` and 1080x1080 MP4 |
+| `square` (default) | 120x60 | `.cast` and 1080x1080 MP4 |
 | `portrait` | 120x75 | `.cast` and 1080x1350 MP4 |
 | `vertical` | 90x80 | `.cast` and 1080x1920 MP4 |
 | `landscape` | 160x45 | `.cast` and 1920x1080 MP4 |
 
-`--loops N` adds an `-Nx.mp4` copy for platforms that play a video once. Default `--out` is `out/`. The command prints a preview line that checks the window size and runs `asciinema play --loop <file.cast>`. In the player, Space pauses, `.` steps a frame and Ctrl+C quits.
+| Option | Effect | Prop in Studio |
+| --- | --- | --- |
+| `--cols N` | Scales the preset's grid to N columns and keeps its shape. The MP4 size stays the same. | `asciiColumns` |
+| `--loops N` | Also writes an `-Nx.mp4` that repeats the video, for platforms that play it once. The `.cast` does not change. The `tui` presets write no MP4, so it has no effect there. | none |
+| `--bg R,G,B` | Sets the scene background. | `asciiBackground` |
+| `--colors MODE` | Sets the color mode: `truecolor`, `256`, `16` or `none`. | `asciiColors` |
+| `--out DIR` | Sets the output directory, default `out/`. | none |
+
+`--bg` and `--colors` override the props. Without them, the composition's props apply, then black and `truecolor`.
+
+Files are named `<CompositionId>-<preset>`, plus a suffix for each of `--cols`, `--colors` and `--bg` that you pass. For example, `Intro-square-16-bgffffff.cast`.
+
+The command prints a preview line that checks the window size and runs `asciinema play --loop <file.cast>`. In the player, Space pauses, `.` steps a frame and Ctrl+C quits.
+
+### Colors
+
+![One frame in four color modes: truecolor and 256 on top, 16 and none below](https://remotion-ascii.eralp.dev/media/colors.png)
+
+`truecolor` and `256` keep the scene's colors closest. `16` is a compatibility mode for limited terminals, and muted colors turn grey in it. `none` writes no color escapes.
+
+### Background
+
+![The same frame on a black and on a white background](https://remotion-ascii.eralp.dev/media/background.png)
+
+Pixels that differ from the background become glyphs, so pale shapes disappear on white. This scene also picks a darker clock color on white, as [Background and colors](#background-and-colors) shows.
+
+## Video (MP4)
+
+The social presets write the MP4 at the size in the table above. The system's default monospace font draws the glyphs, so the video can look different between machines.
+
+Studio's render button also works. It renders an ASCII video at the composition's own size, with its own `asciiColumns`. To get the `.cast` too, run:
+
+```
+npx remotion-ascii join <CompositionId> [--out DIR]
+```
+
+It writes `<CompositionId>.cast` from the frames in `out/<CompositionId>/ascii-cast/`, then deletes them. It ignores the other options.
 
 ## Text
 
@@ -106,11 +162,7 @@ import { AsciiBox, AsciiText } from "remotion-ascii";
 
 ## Background and colors
 
-`asciiBackground: [255, 255, 255]` in `defaultProps` sets the scene's background, default black. Pixels that differ from it become glyphs, and the ASCII is drawn on it. `asciiColors` picks the terminal color mode: `"truecolor"` (default), `"256"`, `"16"` or `"none"`. The modes `256` and `16` snap each cell to the nearest xterm color and skip colors too close to the background. `none` writes no color escapes, only black or white text by background.
-
-The CLI flags `--bg 255,255,255` and `--colors 16` override both. The `.cast` header carries the background as an asciicast theme, so players draw it. Each flag also adds a suffix to the file name, for example `Intro-square-16-bgffffff.cast`.
-
-`16` is a compatibility mode for limited terminals. Muted colors turn grey in it, so prefer `truecolor` or `256`.
+`asciiBackground: [255, 255, 255]` in `defaultProps` sets the scene's background, default black. Pixels that differ from it become glyphs, and the ASCII is drawn on it. `asciiColors` picks the terminal color mode, default `"truecolor"`. The modes `"256"` and `"16"` snap each cell to the nearest xterm color and skip colors too close to the background. `"none"` writes only black or white text, by background. The `.cast` header carries the background as an asciicast theme, so players draw it.
 
 Scenes are not inverted for a light background. Read the options in the scene and pick colors that suit them:
 
@@ -131,15 +183,9 @@ The preset overrides width and height, so a scene must hold up at every aspect r
 - Put a plate in the background color behind text that sits over a busy background.
 - For `@remotion/three` scenes, add `Config.setChromiumOpenGlRenderer("angle")` to `remotion.config.ts`.
 
-## Browsers
-
-In Chrome, remotion-ascii captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
-
-Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML around them is not converted. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas shows unchanged.
-
 ## Fonts
 
-No font is bundled. The terminal font draws the glyphs of a `.cast`. The MP4 uses the system's default monospace font.
+No font is bundled. The terminal font draws the glyphs of a `.cast`.
 
 ## Playing a `.cast` in an app
 

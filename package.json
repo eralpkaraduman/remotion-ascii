@@ -36,7 +36,7 @@
     "atlas": "node scripts/atlas.mjs",
     "pretest": "npm run build",
     "prepare": "npm run build",
-    "docs": "node scripts/cli-docs.mjs && typedoc && node scripts/relative-links.mjs && cp node_modules/asciinema-player/dist/bundle/asciinema-player.min.js node_modules/asciinema-player/dist/bundle/asciinema-player.css docs-site/assets/",
+    "docs": "node scripts/cli-docs.mjs && typedoc && node scripts/relative-links.mjs && cp node_modules/asciinema-player/dist/bundle/asciinema-player.min.js node_modules/asciinema-player/dist/bundle/asciinema-player.css docs-site/assets/ && mkdir -p docs-site/media && cp site/media/* docs-site/media/",
     "lint": "node scripts/check-remotion.mjs && eslint . && fallow dead-code && fallow dupes",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "stale-check": "node scripts/stale-check.mjs"
