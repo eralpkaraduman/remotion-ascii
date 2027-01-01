@@ -4,11 +4,13 @@ Documentation (API and CLI): https://remotion-ascii.eralp.dev/
 
 ![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii.gif)
 
+<!-- intro -->
 Render any Remotion composition as ASCII. `ascii()` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
 
 - Remotion Studio shows the ASCII live while you edit.
 - One CLI command writes an asciicast v2 `.cast` file for terminals and TUI apps.
 - Social presets also write an ASCII MP4.
+<!-- /intro -->
 
 ## Install
 

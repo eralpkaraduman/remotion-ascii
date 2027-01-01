@@ -26,7 +26,7 @@ export default {
   "out": "docs-site",
   "plugin": ["./site/plugin.mjs"],
   "name": "remotion-ascii",
-  "readme": "site/home.md",
+  "readme": "docs/home.md",
   "projectDocuments": [
     "docs/guide.md",
     "docs/cli.md",
