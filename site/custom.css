@@ -5,3 +5,10 @@
 .cast-preview { max-width: 480px; margin-top: 0.75rem; cursor: pointer; }
 .tsd-typography h3:has(+ p + .cast-player) { margin-top: 3rem; margin-bottom: 0.25rem; }
 .tsd-typography h3 + p:has(+ .cast-player) { margin-top: 0; }
+/* TypeDoc keeps the footer's height free under its sticky sidebars, which leaves a gap until you reach the footer. */
+@media (min-width: 770px) {
+  .col-sidebar, .page-menu, .site-menu { max-height: calc(100vh - var(--dim-header-height) - var(--dim-container-main-margin-y)); }
+}
+@media (min-width: 770px) and (max-width: 1199px) {
+  .page-menu, .site-menu { max-height: none; }
+}
