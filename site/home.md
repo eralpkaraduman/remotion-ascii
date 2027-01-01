@@ -2,6 +2,12 @@ Render any [Remotion](https://www.remotion.dev) scene as ASCII art. The output i
 
 ## Posts
 
+### [remotion-ascii](./posts/remotion-ascii.md)
+
+1 January 2027
+
+![remotion-ascii: the words turn into ASCII and back](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/remotion-ascii.gif)
+
 ### [Midnight launch](./posts/midnight-launch.md)
 
 31 December 2026

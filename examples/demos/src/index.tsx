@@ -1,5 +1,6 @@
 import { registerRoot } from "remotion";
 import { BeachComposition } from "./Beach";
+import { RemotionAsciiComposition } from "./RemotionAscii";
 import { CursedDeployComposition } from "./CursedDeploy";
 import { EarthComposition } from "./Earth";
 import { MidnightLaunchComposition } from "./MidnightLaunch";
@@ -8,6 +9,7 @@ import { StaleProbeComposition } from "./StaleProbe";
 
 registerRoot(() => (
   <>
+    <RemotionAsciiComposition />
     <EarthComposition />
     <BeachComposition />
     <MirrorBallComposition />

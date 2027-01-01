@@ -2,9 +2,7 @@
 
 Documentation (API and CLI): https://eralpkaraduman.github.io/remotion-ascii/
 
-![Spinning ASCII Earth](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/earth.gif)
-
-CI renders this loop from the [Earth demo](https://github.com/eralpkaraduman/remotion-ascii/tree/main/examples/demos).
+![remotion-ascii: the words turn into ASCII and back](https://github.com/eralpkaraduman/remotion-ascii/releases/download/earth-gif/remotion-ascii.gif)
 
 Render any Remotion composition as ASCII. `ascii()` redraws a scene as glyphs, picking for each cell the glyph whose shape matches best.
 

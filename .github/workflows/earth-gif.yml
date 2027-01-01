@@ -1,5 +1,5 @@
 name: Earth GIF
-# Renders the Earth template to a GIF and uploads it to the "earth-gif" release, which the README shows.
+# Renders the remotion-ascii demo to a GIF and uploads it to the "earth-gif" release, which the README and its post show.
 on:
   push:
     branches: [main]
@@ -31,4 +31,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view earth-gif >/dev/null 2>&1 || gh release create earth-gif --title "Earth GIF" --notes "Rendered by CI from examples/demos. Not a package release." --prerelease
-          gh release upload earth-gif examples/demos/earth.gif --clobber
+          gh release upload earth-gif examples/demos/remotion-ascii.gif --clobber
