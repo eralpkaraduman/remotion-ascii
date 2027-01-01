@@ -67,17 +67,19 @@
     let mode = "video", video = null, term = null, copyTimer, userPaused = false, autoPausing = false;
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
     const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal (asciinema)" });
+    const cmdBtn = el("button", { type: "button", className: "cast-btn", textContent: "Run in terminal" });
     const dlLink = el("a", { className: "cast-btn", href: castHref, download: "", textContent: "Download .cast" });
     const note = el("span", { className: "cast-note", hidden: true, textContent: "Runs a real terminal emulator (avt) in WASM." });
-    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, dlLink, note);
+    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, cmdBtn, dlLink, note);
     const playCmd = `asciinema play --loop ${castHref}`;
     const copyBtn = el("button", { type: "button", textContent: "Copy" });
-    const cmdBox = el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn);
+    const cmdPanel = el("div", { className: "cast-cmd-panel" }, el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn));
 
     const setMode = (next) => {
       mode = next;
       videoBtn.setAttribute("aria-pressed", String(mode === "video"));
       termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
+      cmdBtn.setAttribute("aria-pressed", String(mode === "cmd"));
       note.hidden = mode !== "terminal";
     };
     const ctrl = {
@@ -96,6 +98,7 @@
       userPaused = false;
       setMode("video");
       slot.style.maxWidth = "";
+      slot.style.minHeight = "";
       video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, poster: posterUrl, src: mp4Url });
       video.setAttribute("aria-label", alt);
       video.addEventListener("play", () => { userPaused = false; activate(ctrl); });
@@ -107,6 +110,18 @@
       if (mode === "video" && video) { video.play().catch(() => {}); return; }
       mountVideo(true);
     };
+    const showCmd = () => {
+      if (mode === "cmd") return;
+      const h = slot.getBoundingClientRect().height;
+      ctrl.pause();
+      term?.dispose?.();
+      term = null;
+      video = null;
+      setMode("cmd");
+      slot.style.maxWidth = "";
+      if (h > 0) slot.style.minHeight = `${Math.round(h)}px`;
+      slot.replaceChildren(cmdPanel);
+    };
     const playTerminal = async () => {
       activate(ctrl);
       if (mode === "terminal") { term?.play(); return; }
@@ -115,6 +130,7 @@
       autoPausing = false;
       video = null;
       setMode("terminal");
+      slot.style.minHeight = "";
       slot.replaceChildren(el("img", { src: posterUrl, alt }));
       try {
         const [, text] = await Promise.all([
@@ -138,6 +154,7 @@
 
     videoBtn.addEventListener("click", playVideo);
     termBtn.addEventListener("click", playTerminal);
+    cmdBtn.addEventListener("click", showCmd);
     copyBtn.addEventListener("click", () => {
       navigator.clipboard.writeText(playCmd).then(() => {
         copyBtn.textContent = "Copied!";
@@ -152,7 +169,7 @@
       else if (!still && !userPaused && mode === "video") video?.play().catch(() => {});
     };
     mountVideo(false);
-    slot.after(bar, cmdBox);
+    slot.after(bar);
     viewport.observe(slot);
   }
   // The home page hero loads in three stages: static still -> fast MP4 -> high-res MP4 (synced on swap).
