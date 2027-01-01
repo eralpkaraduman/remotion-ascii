@@ -1,6 +1,6 @@
 ---
 title: New Year
-group: Posts
+group: Demos
 render: MirrorBall --preset vertical --cols 54
 poster: 4
 ---

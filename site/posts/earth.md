@@ -1,6 +1,6 @@
 ---
 title: Earth
-group: Posts
+group: Demos
 render: Earth --preset square --cols 54
 poster: 0
 ---
