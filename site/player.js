@@ -68,12 +68,12 @@
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
     const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal (asciinema)" });
     const cmdBtn = el("button", { type: "button", className: "cast-btn", textContent: "Run in terminal" });
-    const dlLink = el("a", { className: "cast-btn", href: castHref, download: "", textContent: "Download .cast" });
     const note = el("span", { className: "cast-note", hidden: true, textContent: "Runs a real terminal emulator (avt) in WASM." });
-    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, cmdBtn, dlLink, note);
+    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, cmdBtn, note);
     const playCmd = `asciinema play --loop ${castHref}`;
     const copyBtn = el("button", { type: "button", textContent: "Copy" });
-    const cmdPanel = el("div", { className: "cast-cmd-panel" }, el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn));
+    const dlLink = el("a", { className: "cast-dl", href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
+    const cmdPanel = el("div", { className: "cast-cmd-panel" }, el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn), dlLink);
 
     const setMode = (next) => {
       mode = next;
