@@ -4,7 +4,6 @@ group: Demos
 render: remotion-ascii-text
 loop-gif: remotion-ascii
 poster: 2.5
-og-seconds: 1.5
 ---
 
 # remotion-ascii

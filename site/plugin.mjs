@@ -1,5 +1,5 @@
 // Link preview tags on every page (Open Graph), and a link back to the demos on each post.
-// A post's preview is its own GIF and video; every other page shows the remotion-ascii GIF.
+// A post's preview is its own 1200x630 ASCII image and video; every other page shows the remotion-ascii image.
 import { readdirSync, readFileSync } from "node:fs";
 import { JSX } from "typedoc";
 import { root } from "../typedoc.config.mjs";
@@ -27,9 +27,9 @@ export function load(app) {
       meta("og:title", title),
       meta("og:description", page.model.frontmatter?.description ?? description),
       meta("og:url", root + page.url.replace(/^index\.html$/, "")),
-      meta("og:image", `${root}media/${slug ?? "remotion-ascii"}-og.gif`),
-      meta("og:image:width", 600),
-      meta("og:image:height", 315),
+      meta("og:image", `${root}media/${slug ?? "remotion-ascii"}-og.jpg`),
+      meta("og:image:width", 1200),
+      meta("og:image:height", 630),
       JSX.createElement("meta", { name: "twitter:card", content: "summary_large_image" }),
       ...(video ? [meta("og:type", "video.other"), meta("og:video", video), meta("og:video:secure_url", video), meta("og:video:type", "video/mp4"), meta("og:video:width", videoSize(slug).width), meta("og:video:height", videoSize(slug).height)] : [meta("og:type", "website")]),
     );
