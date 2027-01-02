@@ -65,6 +65,8 @@ const check = async (browser, url) => {
   const staticOk = red[0] > 5 && red[1] < 2 && red[2] < 2 && gap.every((v) => v < 2) &&
     cyan[0] < 2 && cyan[1] > 20 && cyan[2] > 20 && green[0] < 2 && green[1] > 20 && green[2] < 2 &&
     faded[0] > 0 && faded[0] < white[0] * 0.7 && glyphs;
+  // Use Studio's muted clock. Headless Firefox may have no audio device to drive its audio clock.
+  await page.getByRole("button", { name: "Mute video", exact: true }).click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor({ timeout: 5000 });
   const motion = await page.evaluate(playback);
