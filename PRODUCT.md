@@ -34,7 +34,7 @@ The output is real text, not a filter: casts play in a terminal, and `<AsciiText
 - TypeDoc builds the whole site in its default theme: the home page (`site/home.md`), posts (`site/posts/*.md`, as project documents), the Guide (from the README), the CLI page and the API. The API must stay generated from the code.
 - Every page has a header with Posts, Docs, API and GitHub links; on phones they sit in the menu.
 - Shared links live in one object in `typedoc.config.mjs`, feeding the header, the menu and the footer. Social accounts are undecided; likely Instagram, YouTube, TikTok and X.
-- Demos autoplay as muted looping MP4 video (pausing out of view), with a Terminal toggle on demo pages that loads the real `.cast` file in the asciinema web player.
+- Demos autoplay as muted looping MP4 video (pausing out of view) on the home page and their own pages, with the `asciinema play` command and a Terminal toggle that loads the real `.cast` file in the asciinema web player.
 - Install: `npm i remotion-ascii` from npmjs.org. Licence: MIT.
 
 ## Evidence on Hand

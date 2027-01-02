@@ -1,5 +1,5 @@
-// Replaces a lone .cast link with an autoplaying video preview on the home page, or an autoplaying video player
-// with a Terminal (asciinema) toggle on demo pages. Players pause when they leave the viewport.
+// Replaces a lone .cast link, on the home page and on demo pages, with an autoplaying video player that has a
+// Terminal (asciinema) toggle and the play command under it. Players pause when they leave the viewport.
 // Without JavaScript the original .cast link stays a download link.
 (() => {
   const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
@@ -57,11 +57,6 @@
     n.append(...kids);
     return n;
   };
-  let active;
-  const activate = (ctrl) => {
-    if (active && active !== ctrl) active.pause();
-    active = ctrl;
-  };
   const viewport = new IntersectionObserver((entries) => {
     for (const e of entries) e.target._onView?.(e.isIntersecting);
   });
@@ -75,34 +70,9 @@
     const alt = link.textContent.trim();
     const posterUrl = castHref.replace(/\.cast$/, ".jpg");
     const mp4Url = castHref.replace(/\.cast$/, ".mp4");
-    const postHref = slot.previousElementSibling?.previousElementSibling?.matches("h3") && slot.previousElementSibling.previousElementSibling.querySelector("a")?.href;
+    slot.classList.add("cast-player", "cast-box");
 
-    slot.classList.add("cast-player");
-    if (postHref) {
-      slot.classList.add("cast-preview");
-      const img = el("img", { src: posterUrl, alt, loading: "lazy" });
-      slot.replaceChildren(el("a", { href: postHref }, img));
-      if (!still) {
-        let video = null, inView = false;
-        slot._onView = (visible) => {
-          inView = visible;
-          if (!visible) return video?.pause();
-          if (!video) {
-            video = mutedVideo(mp4Url, alt);
-            video.poster = posterUrl;
-            img.replaceWith(video);
-          }
-          video.play().catch(() => {
-            // Blocked autoplay keeps the still. A pause from scrolling away also rejects, and is not a failure.
-            if (inView) { video.replaceWith(img); video = null; }
-          });
-        };
-        viewport.observe(slot);
-      }
-      continue;
-    }
-
-    let mode = "video", video = null, term = null, copyTimer, userPaused = false, autoPausing = false;
+    let mode = "video", video = null, term = null, copyTimer, inView = false, userPaused = false, autoPaused = false;
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
     const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal (asciinema)" });
     const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn);
@@ -111,33 +81,25 @@
     const cmd = el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn);
     const dlLink = el("a", { className: "cast-dl", href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
 
-    // One box for both modes, so nothing below it moves. The build puts its --ratio on the slot.
-    slot.classList.add("cast-box");
-
     const setMode = (next) => {
       mode = next;
       videoBtn.setAttribute("aria-pressed", String(mode === "video"));
       termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
     };
-    const ctrl = {
-      inView: true,
-      pause() {
-        autoPausing = true;
-        video?.pause();
-        autoPausing = false;
-        term?.pause?.();
-        if (active === ctrl) active = null;
-      },
+    const pause = () => {
+      // The "pause" event arrives later, so remember that this pause was ours and not the visitor's.
+      if (video && !video.paused) { autoPaused = true; video.pause(); }
+      term?.pause();
     };
     const mountVideo = (autoplay) => {
       term?.dispose?.();
       term = null;
       userPaused = false;
       setMode("video");
-      video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, poster: posterUrl, src: mp4Url });
+      video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, preload: "none", poster: posterUrl, src: mp4Url });
       video.setAttribute("aria-label", alt);
-      video.addEventListener("play", () => { userPaused = false; activate(ctrl); });
-      video.addEventListener("pause", () => { if (!autoPausing) userPaused = true; });
+      video.addEventListener("play", () => { userPaused = false; });
+      video.addEventListener("pause", () => { userPaused = !autoPaused; autoPaused = false; });
       slot.replaceChildren(video);
       if (autoplay) video.play().catch(() => {});
     };
@@ -146,11 +108,8 @@
       mountVideo(true);
     };
     const playTerminal = async () => {
-      activate(ctrl);
       if (mode === "terminal") { term?.play(); return; }
-      autoPausing = true;
-      video?.pause();
-      autoPausing = false;
+      pause();
       video = null;
       setMode("terminal");
       slot.replaceChildren(el("img", { src: posterUrl, alt }));
@@ -161,9 +120,7 @@
         ]);
         if (mode !== "terminal") return;
         slot.replaceChildren();
-        term = window.AsciinemaPlayer.create({ data: text }, slot, { autoPlay: ctrl.inView, loop: true, fit: "both", controls: "auto", poster: "npt:0:1" });
-        term.addEventListener("play", () => activate(ctrl));
-        if (!ctrl.inView && active === ctrl) active = null;
+        term = window.AsciinemaPlayer.create({ data: text }, slot, { autoPlay: inView, loop: true, fit: "both", controls: "auto", poster: "npt:0:1" });
       } catch {
         if (mode !== "terminal") return;
         mountVideo(false);
@@ -181,8 +138,8 @@
     });
 
     slot._onView = (visible) => {
-      ctrl.inView = visible;
-      if (!visible) ctrl.pause();
+      inView = visible;
+      if (!visible) pause();
       else if (!still && !userPaused && mode === "video") video?.play().catch(() => {});
     };
     mountVideo(false);

@@ -16,7 +16,7 @@ const must = (html, pattern, replacement) => {
   return html.replace(pattern, replacement);
 };
 const shaped = new Set();
-// A demo page's player box has the terminal player's shape, known before any script runs: the player draws
+// A player box has the terminal player's shape, known before any script runs: the player draws
 // cols + 2 by rows + 1 cells of 0.6 by 1.333 em. Each cast's first line holds cols and rows.
 const ratio = (slug) => {
   const { width: cols, height: rows } = JSON.parse(readFileSync(`site/casts/${slug}.cast`, "utf8").split("\n", 1)[0]);
@@ -40,9 +40,7 @@ for (const f of readdirSync(out, { recursive: true }).filter((f) => f.endsWith("
     html = must(html, "</head>", '<link rel="preload" as="image" href="media/remotion-ascii-hero.jpg" fetchpriority="high"/></head>');
     html = must(html, '<img src="media/remotion-ascii-hero.jpg"', '<img src="media/remotion-ascii-hero.jpg" width="1200" height="800" fetchpriority="high" decoding="sync"');
   }
-  if (f.startsWith("documents") && /^<p><a href="[^"]*\.cast">/m.test(html)) {
-    html = html.replace(/^<p>(?=<a href="[^"]*?([\w-]+)\.cast">)/gm, (_, slug) => `<p style="--ratio:${ratio(slug)}">`);
-  }
+  html = html.replace(/^<p>(?=<a href="[^"]*?([\w-]+)\.cast">)/gm, (_, slug) => `<p style="--ratio:${ratio(slug)}">`);
   writeFileSync(file, html);
 }
 const unshaped = readdirSync("site/casts").filter((f) => f.endsWith(".cast") && !shaped.has(f.slice(0, -5)));
