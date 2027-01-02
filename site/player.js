@@ -112,14 +112,8 @@
     const cmd = el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn);
     const dlLink = el("a", { className: "cast-dl", href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
 
-    // The box has the terminal player's shape in both modes, so nothing below it moves. The video is centred inside.
-    // The player draws cols + 2 by rows + 1 cells of 0.6 by 1.333 em, with a 32px control bar under them.
-    // The cast's first line holds cols and rows, so ask for the first bytes only.
+    // One box for both modes, so nothing below it moves. The build puts its --ratio on the slot.
     slot.classList.add("cast-box");
-    fetch(castHref, { headers: { Range: "bytes=0-999" } }).then((r) => r.text()).then((text) => {
-      const { width: cols, height: rows } = JSON.parse(text.slice(0, text.indexOf("\n")));
-      slot.style.setProperty("--ratio", ((rows + 1) * 1.333) / ((cols + 2) * 0.6));
-    }).catch(() => {});
 
     const setMode = (next) => {
       mode = next;

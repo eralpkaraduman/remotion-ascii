@@ -1,7 +1,6 @@
 /* The player keeps the cast's own background; keep it a comfortable size inside the text column. */
 .cast-player { margin: 1.5rem 0; max-width: 720px; }
 .cast-player:has(+ .cast-bar) { margin-bottom: 0.5rem; }
-.cast-player .ap-player { border-radius: 6px; }
 .cast-player img, .cast-player video { display: block; max-width: 100%; max-height: 80vh; width: auto; height: auto; border-radius: 6px; }
 /* Demo pages: one box for the video and the terminal, shaped like the terminal player and at most 80% of the screen high.
    --ratio is the terminal's height over its width. The padding is the player's control bar. */
