@@ -39,14 +39,20 @@ npx remotion-ascii <CompositionId> --preset <name>
 
 ## Agent prompt
 
-Paste these steps into a coding agent to build and render a scene.
+Open a coding agent in an empty directory and paste this. It sets up a Remotion project with an ASCII demo scene and starts Remotion Studio. You need Node.js.
 
 ```text
-1. If `node_modules/remotion-ascii` is missing in the Remotion project, run `npm i remotion-ascii`. Then read `node_modules/remotion-ascii/README.md`.
-2. Register the scene with `ascii()` and `asciiSchema` and follow the README's scene rules. Done when the user sees the ASCII look they want in Studio.
-3. Render with `npx remotion-ascii <CompositionId> --preset <name>`. Pick the preset from the user's purpose.
-4. Done when you have looked at the output yourself. For an MP4, grab a frame with `npx remotion ffmpeg -ss <sec> -i <file.mp4> -frames:v 1 frame.png` and view it. For a `.cast`, run `asciinema convert -f txt <file.cast> -` (asciinema 3+).
-5. Give the user the preview line the render prints. They run it in their own terminal.
+Set up a new remotion-ascii project in this directory and start Remotion Studio.
+
+1. This directory must be empty. If it is not, stop and ask me.
+2. Scaffold Remotion here: npx create-video@latest --yes --blank .
+3. Add the packages: npm i remotion-ascii, then npx remotion add zod
+4. Add a placeholder scene: download https://raw.githubusercontent.com/eralpkaraduman/remotion-ascii/v0.2.1/examples/demos/src/Beach.tsx to src/Beach.tsx. In src/Root.tsx, render <BeachComposition /> from "./Beach" instead of the blank composition, and delete src/Composition.tsx.
+5. Run npx tsc --noEmit and fix any error.
+6. Start Studio so it keeps running in the background: npx remotion studio
+7. Tell me the server is running, give me its local URL, and ask me what I want to build. Do not render anything.
+
+When I answer, read node_modules/remotion-ascii/README.md and follow its scene rules.
 ```
 
 For Remotion's own agent skills, see the [Remotion AI skills docs](https://www.remotion.dev/docs/ai/skills).
