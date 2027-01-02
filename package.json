@@ -40,6 +40,7 @@
     "lint": "node scripts/check-remotion.mjs && eslint . && fallow dead-code --fail-on-findings && fallow duplication",
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "stale-check": "node scripts/stale-check.mjs",
+    "preview-check": "node scripts/preview-check.mjs",
     "post-media": "node scripts/post-media.mjs"
   },
   "peerDependencies": {
@@ -57,6 +58,7 @@
     "eslint": "10.17.0",
     "fallow": "4.2.0",
     "opentype.js": "^2.0.2",
+    "playwright": "1.66.1",
     "react": "catalog:",
     "react-dom": "catalog:",
     "remotion": "catalog:",

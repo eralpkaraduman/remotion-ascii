@@ -10,8 +10,8 @@
 // Glyphs are drawn in the system monospace font; no font is bundled.
 //
 // Chrome: the scene is captured with HTML-in-canvas, so any HTML works. Other browsers (preview only): the scene's
-// <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
-// this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
+// <canvas> and <svg> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
+// this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without either is shown unchanged.
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";

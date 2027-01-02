@@ -43,3 +43,24 @@ const Boxes: React.FC = () => (
 export const BoxProbeComposition = () => (
   <Composition id="BoxProbe" component={ascii(Boxes)} schema={asciiSchema} defaultProps={{ ascii: true }} width={256} height={192} fps={30} durationInFrames={1} />
 );
+
+// Plain SVG layers for scripts/preview-check.mjs: a gradient, opacity on a wrapper, CSS placement and an empty gap.
+const Svg: React.FC<{ left: number; top: number; width: number; fill: string; children?: React.ReactNode }> = ({ left, top, width, fill, children }) => (
+  <svg width={width} height={96} viewBox={`0 0 ${width} 96`} style={{ position: "absolute", left, top }}>
+    {children}
+    <rect width={width} height={96} fill={fill} />
+  </svg>
+);
+const Layers: React.FC = () => (
+  <AbsoluteFill>
+    <Svg left={0} top={0} width={160} fill="url(#red)">
+      <defs><linearGradient id="red"><stop offset="0" stopColor="rgb(255,0,0)" /><stop offset="1" stopColor="rgb(230,0,0)" /></linearGradient></defs>
+    </Svg>
+    <Svg left={240} top={0} width={80} fill="rgb(0,255,0)" />
+    <div style={{ position: "absolute", left: 0, top: 96, opacity: 0.35 }}><Svg left={0} top={0} width={160} fill="white" /></div>
+    <div style={{ position: "absolute", left: 160, top: 96 }}><Svg left={0} top={0} width={160} fill="white" /></div>
+  </AbsoluteFill>
+);
+export const SvgProbeComposition = () => (
+  <Composition id="SvgProbe" component={ascii(Layers)} schema={asciiSchema} defaultProps={{ ascii: true }} width={320} height={192} fps={30} durationInFrames={1} />
+);
