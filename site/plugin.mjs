@@ -1,5 +1,5 @@
 // Link preview tags on every page (Open Graph), and a link back to the demos on each post.
-// A post's preview is its own 1200x630 ASCII image and video; every other page shows the remotion-ascii image.
+// A demo's preview is its video and a 1200x630 ASCII still with a play button; other pages show the remotion-ascii still.
 import { readdirSync, readFileSync } from "node:fs";
 import { JSX } from "typedoc";
 import { root } from "../typedoc.config.mjs";
@@ -13,7 +13,7 @@ const meta = (property, content) => JSX.createElement("meta", { property, conten
 
 // The video's size, from the MP4's track header: Facebook wants it beside og:video.
 const videoSize = (slug) => {
-  const mp4 = readFileSync(`site/media/${slug}.mp4`), box = mp4.indexOf("tkhd") - 4, end = box + mp4.readUInt32BE(box);
+  const mp4 = readFileSync(`site/media/${slug}-hd.mp4`), box = mp4.indexOf("tkhd") - 4, end = box + mp4.readUInt32BE(box);
   return { width: mp4.readUInt16BE(end - 8), height: mp4.readUInt16BE(end - 4) };
 };
 
@@ -21,13 +21,13 @@ export function load(app) {
   app.renderer.hooks.on("head.end", ({ page }) => {
     const slug = slugOf(page);
     const title = page.url === "index.html" ? "remotion-ascii" : page.model.name;
-    const video = slug && `${root}media/${slug}.mp4`;
+    const video = slug && `${root}media/${slug}-hd.mp4`;
     return JSX.createElement(JSX.Fragment, null,
       meta("og:site_name", "remotion-ascii"),
       meta("og:title", title),
       meta("og:description", page.model.frontmatter?.description ?? description),
       meta("og:url", root + page.url.replace(/^index\.html$/, "")),
-      meta("og:image", `${root}media/${slug ?? "remotion-ascii"}-og.jpg`),
+      meta("og:image", `${root}media/${slug ? `${slug}-og` : "remotion-ascii-site"}.jpg`),
       meta("og:image:width", 1200),
       meta("og:image:height", 630),
       JSX.createElement("meta", { name: "twitter:card", content: "summary_large_image" }),
