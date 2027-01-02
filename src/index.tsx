@@ -462,7 +462,21 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
   );
 };
 
-// Preview in browsers without HTML-in-canvas: convert the pixels of the scene's own canvases.
+// An <svg> as an image the canvas can draw, sized to where it sits. Only what is inside the <svg> carries over:
+// its own attributes and inline styles, not CSS classes or styles set on the elements around it.
+const svgImage = async (el: SVGSVGElement, width: number, height: number) => {
+  const copy = el.cloneNode(true) as SVGSVGElement;
+  if (!copy.hasAttribute("viewBox")) copy.setAttribute("viewBox", `0 0 ${el.width.baseVal.value} ${el.height.baseVal.value}`);
+  copy.removeAttribute("style");
+  copy.setAttribute("width", `${width}`);
+  copy.setAttribute("height", `${height}`);
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  await img.decode();
+  return img;
+};
+
+// Preview in browsers without HTML-in-canvas: convert the pixels of the scene's own canvases and SVGs.
 const CanvasAscii: React.FC<Props> = ({ children }) => {
   const texts = useContext(Texts)!;
   const frame = useCurrentFrame();
@@ -477,26 +491,38 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
     // Read two animation frames later, after the scene's canvases have drawn this frame. Renders wait for it.
     const handle = delayRender("remotion-ascii canvas fallback");
     let id = requestAnimationFrame(() => (id = requestAnimationFrame(paint)));
-    const paint = () => {
-      continueRender(handle);
+    let stale = false;
+    const paint = async () => {
       placeTexts(texts, W, H, cols, rows, bg, colors);
       const box = scene.current!.getBoundingClientRect();
-      const sources = [...scene.current!.querySelectorAll("canvas")];
+      // Canvases and outermost SVGs, in document order, so later ones cover earlier ones.
+      const sources = [...scene.current!.querySelectorAll<HTMLCanvasElement | SVGSVGElement>("canvas, svg")].filter((e) => !e.parentElement!.closest("svg"));
+      // Studio scales the composition with CSS; map each source back to composition pixels.
+      const k = W / box.width;
+      const layers = await Promise.all(sources.map(async (el) => {
+        const r = el.getBoundingClientRect();
+        let alpha = 1;
+        for (let n: Element | null = el; n && n !== scene.current; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
+        const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
+        const image = el instanceof SVGSVGElement ? await svgImage(el, rect[2], rect[3]).catch(() => null) : el;
+        return { image, rect, alpha };
+      }));
+      continueRender(handle);
+      if (stale) return;
       setHasCanvas(sources.length > 0);
       if (!sources.length) return;
       const ctx = out.current!.getContext("2d", { willReadFrequently: true })!;
       ctx.reset();
       ctx.fillStyle = `rgb(${bg.join(",")})`;
       ctx.fillRect(0, 0, W, H);
-      // Studio scales the composition with CSS; map each canvas back to composition pixels.
-      const k = W / box.width;
-      for (const c of sources) {
-        const r = c.getBoundingClientRect();
-        ctx.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k);
+      for (const { image, rect, alpha } of layers) {
+        ctx.globalAlpha = alpha;
+        if (image && rect[2] && rect[3]) ctx.drawImage(image, ...rect);
       }
+      ctx.globalAlpha = 1;
       drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
     };
-    return () => { cancelAnimationFrame(id); continueRender(handle); };
+    return () => { stale = true; cancelAnimationFrame(id); continueRender(handle); };
   }, [frame, W, H, cols, rows, bg, colors, texts]);
 
   return (
