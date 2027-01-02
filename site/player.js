@@ -105,20 +105,27 @@
     let mode = "video", video = null, term = null, copyTimer, userPaused = false, autoPausing = false;
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
     const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal (asciinema)" });
-    const cmdBtn = el("button", { type: "button", className: "cast-btn", textContent: "Run in terminal" });
-    const note = el("span", { className: "cast-note", hidden: true, textContent: "Runs a real terminal emulator (avt) in WASM." });
-    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, cmdBtn, note);
+    const note = el("span", { className: "cast-note", textContent: "Runs a real terminal emulator (avt) in WASM." });
+    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, note);
     const playCmd = `asciinema play --loop ${castHref}`;
     const copyBtn = el("button", { type: "button", textContent: "Copy" });
+    const cmd = el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn);
     const dlLink = el("a", { className: "cast-dl", href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
-    const cmdPanel = el("div", { className: "cast-cmd-panel" }, el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn), dlLink);
+
+    // The box has the terminal player's shape in both modes, so nothing below it moves. The video is centred inside.
+    // The player draws cols + 2 by rows + 1 cells of 0.6 by 1.333 em, with a 32px control bar under them.
+    // The cast's first line holds cols and rows, so ask for the first bytes only.
+    slot.classList.add("cast-box");
+    fetch(castHref, { headers: { Range: "bytes=0-999" } }).then((r) => r.text()).then((text) => {
+      const { width: cols, height: rows } = JSON.parse(text.slice(0, text.indexOf("\n")));
+      slot.style.setProperty("--ratio", ((rows + 1) * 1.333) / ((cols + 2) * 0.6));
+    }).catch(() => {});
 
     const setMode = (next) => {
       mode = next;
       videoBtn.setAttribute("aria-pressed", String(mode === "video"));
       termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
-      cmdBtn.setAttribute("aria-pressed", String(mode === "cmd"));
-      note.hidden = mode !== "terminal";
+      note.style.visibility = mode === "terminal" ? "visible" : "hidden";
     };
     const ctrl = {
       inView: true,
@@ -135,8 +142,6 @@
       term = null;
       userPaused = false;
       setMode("video");
-      slot.style.maxWidth = "";
-      slot.style.minHeight = "";
       video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, poster: posterUrl, src: mp4Url });
       video.setAttribute("aria-label", alt);
       video.addEventListener("play", () => { userPaused = false; activate(ctrl); });
@@ -148,18 +153,6 @@
       if (mode === "video" && video) { video.play().catch(() => {}); return; }
       mountVideo(true);
     };
-    const showCmd = () => {
-      if (mode === "cmd") return;
-      const h = slot.getBoundingClientRect().height;
-      ctrl.pause();
-      term?.dispose?.();
-      term = null;
-      video = null;
-      setMode("cmd");
-      slot.style.maxWidth = "";
-      if (h > 0) slot.style.minHeight = `${Math.round(h)}px`;
-      slot.replaceChildren(cmdPanel);
-    };
     const playTerminal = async () => {
       activate(ctrl);
       if (mode === "terminal") { term?.play(); return; }
@@ -168,7 +161,6 @@
       autoPausing = false;
       video = null;
       setMode("terminal");
-      slot.style.minHeight = "";
       slot.replaceChildren(el("img", { src: posterUrl, alt }));
       try {
         const [, text] = await Promise.all([
@@ -176,12 +168,8 @@
           fetch(castHref).then((r) => { if (!r.ok) throw new Error(r.statusText); return r.text(); }),
         ]);
         if (mode !== "terminal") return;
-        // A tall (vertical) cast would run past the fold at full width, so cap its width to fit 80% of the screen height.
-        // The player draws a cell about 0.6 em wide and 1.333 em tall, and sizes its font from the width.
-        const { width: cols, height: rows } = JSON.parse(text.slice(0, text.indexOf("\n")));
-        slot.style.maxWidth = `min(720px, ${((innerHeight * 0.8 * cols * 0.6) / (rows * 1.333)).toFixed(0)}px)`;
         slot.replaceChildren();
-        term = window.AsciinemaPlayer.create({ data: text }, slot, { autoPlay: ctrl.inView, loop: true, fit: "width", controls: "auto", poster: "npt:0:1" });
+        term = window.AsciinemaPlayer.create({ data: text }, slot, { autoPlay: ctrl.inView, loop: true, fit: "both", controls: "auto", poster: "npt:0:1" });
         term.addEventListener("play", () => activate(ctrl));
         if (!ctrl.inView && active === ctrl) active = null;
       } catch {
@@ -192,7 +180,6 @@
 
     videoBtn.addEventListener("click", playVideo);
     termBtn.addEventListener("click", playTerminal);
-    cmdBtn.addEventListener("click", showCmd);
     copyBtn.addEventListener("click", () => {
       navigator.clipboard.writeText(playCmd).then(() => {
         copyBtn.textContent = "Copied!";
@@ -207,7 +194,7 @@
       else if (!still && !userPaused && mode === "video") video?.play().catch(() => {});
     };
     mountVideo(false);
-    slot.after(bar);
+    slot.after(bar, cmd, dlLink);
     viewport.observe(slot);
   }
 })();
