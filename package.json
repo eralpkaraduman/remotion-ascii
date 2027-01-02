@@ -1,6 +1,6 @@
 {
   "name": "remotion-ascii",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Render any Remotion composition as ASCII: live in Studio, as an MP4, and as an asciicast (.cast) for terminals and TUI apps.",
   "keywords": [
     "remotion",
