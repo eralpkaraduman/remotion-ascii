@@ -9,6 +9,12 @@ const out = "docs-site";
 // TypeDoc hard-codes "Documentation for <name>" as every page's description.
 const { description } = JSON.parse(readFileSync("package.json", "utf8"));
 const esc = root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// The rewrites below match TypeDoc's own markup, so fail the build when an upgrade changes it.
+const must = (html, pattern, replacement) => {
+  const found = typeof pattern === "string" ? html.includes(pattern) : pattern.test(html);
+  if (!found) throw new Error(`relative-links: ${pattern} no longer matches TypeDoc's output`);
+  return html.replace(pattern, replacement);
+};
 for (const f of readdirSync(out, { recursive: true }).filter((f) => f.endsWith(".html"))) {
   const file = join(out, f);
   let html = readFileSync(file, "utf8")
@@ -16,16 +22,15 @@ for (const f of readdirSync(out, { recursive: true }).filter((f) => f.endsWith("
       const rel = relative(dirname(f), path || "index.html") || "index.html";
       return `${attr}="${rel.split("\\").join("/")}`;
     })
-    .replace(/(<meta name="description" content=")[^"]*/, (_, tag) => tag + description.replaceAll('"', "&quot;"))
-    // TypeDoc hides the entire body for up to 500ms while navigation.js loads, making the page look blank.
-    .replace(/document\.body\.style\.display="none";setTimeout\([^<]+(?=<\/script>)/, "")
-    // The theme follows the OS, so the sidebar has no Settings panel. A theme stored by an earlier visit is ignored.
-    .replace('localStorage.getItem("tsd-theme") || "os"', '"os"')
-    .replace(/<div class="tsd-navigation settings">[\s\S]*?<\/details>\s*<\/div>/, "");
+    .replace(/(<meta name="description" content=")[^"]*/, (_, tag) => tag + description.replaceAll('"', "&quot;"));
+  // TypeDoc hides the entire body for up to 500ms while navigation.js loads, making the page look blank.
+  html = must(html, /document\.body\.style\.display="none";setTimeout\([^<]+(?=<\/script>)/, "");
+  // The theme follows the OS, so the sidebar has no Settings panel. A theme stored by an earlier visit is ignored.
+  html = must(html, 'localStorage.getItem("tsd-theme") || "os"', '"os"');
+  html = must(html, /<div class="tsd-navigation settings">[\s\S]*?<\/details>\s*<\/div>/, "");
   if (f === "index.html") {
-    html = html
-      .replace("</head>", '<link rel="preload" as="image" href="media/remotion-ascii-hero.jpg" fetchpriority="high"/></head>')
-      .replace('<img src="media/remotion-ascii-hero.jpg"', '<img src="media/remotion-ascii-hero.jpg" width="1200" height="800" fetchpriority="high" decoding="sync"');
+    html = must(html, "</head>", '<link rel="preload" as="image" href="media/remotion-ascii-hero.jpg" fetchpriority="high"/></head>');
+    html = must(html, '<img src="media/remotion-ascii-hero.jpg"', '<img src="media/remotion-ascii-hero.jpg" width="1200" height="800" fetchpriority="high" decoding="sync"');
   }
   writeFileSync(file, html);
 }
