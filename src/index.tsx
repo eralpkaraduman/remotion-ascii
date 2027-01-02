@@ -10,8 +10,8 @@
 // Glyphs are drawn in the system monospace font; no font is bundled.
 //
 // Chrome: the scene is captured with HTML-in-canvas, so any HTML works. Other browsers (preview only): the scene's
-// <canvas> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
-// this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without a canvas is shown unchanged.
+// <canvas> and <svg> elements are read instead, and HTML around them is not converted. WebGL scenes must keep their image for
+// this, e.g. <ThreeCanvas gl={{ preserveDrawingBuffer: true }}>. A scene without either is shown unchanged.
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AbsoluteFill, Artifact, continueRender, delayRender, getInputProps, getRemotionEnvironment, HtmlInCanvas, HtmlInCanvasOnPaint, useCurrentFrame, useVideoConfig } from "remotion";
@@ -462,7 +462,28 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
   );
 };
 
-// Preview in browsers without HTML-in-canvas: convert the pixels of the scene's own canvases.
+// An <svg> as an image the canvas can draw, sized to where it sits. Only what is inside the <svg> carries over:
+// its own attributes and inline styles, not CSS classes or styles set on the elements around it.
+const svgImage = async (el: SVGSVGElement, width: number, height: number) => {
+  const copy = el.cloneNode(true) as SVGSVGElement;
+  if (!copy.hasAttribute("viewBox")) {
+    const style = getComputedStyle(el);
+    copy.setAttribute("viewBox", `0 0 ${parseFloat(style.width) || width} ${parseFloat(style.height) || height}`);
+  }
+  // Position, scale and opacity are applied when compositing. Keep inline paint styles like fill and color.
+  for (const prop of ["position", "inset", "left", "right", "top", "bottom", "margin", "transform", "opacity"]) copy.style.removeProperty(prop);
+  copy.removeAttribute("opacity");
+  copy.style.setProperty("width", `${width}px`, "important");
+  copy.style.setProperty("height", `${height}px`, "important");
+  copy.setAttribute("width", `${width}`);
+  copy.setAttribute("height", `${height}`);
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  await img.decode();
+  return img;
+};
+
+// Preview in browsers without HTML-in-canvas: convert the pixels of the scene's own canvases and SVGs.
 const CanvasAscii: React.FC<Props> = ({ children }) => {
   const texts = useContext(Texts)!;
   const frame = useCurrentFrame();
@@ -471,38 +492,97 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
   const { bg, colors } = useContext(Opts);
   const scene = useRef<HTMLDivElement>(null);
   const out = useRef<HTMLCanvasElement>(null);
-  const [hasCanvas, setHasCanvas] = useState(true);
+  const [hasSources, setHasSources] = useState(true);
+  const requestPaint = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    // Read two animation frames later, after the scene's canvases have drawn this frame. Renders wait for it.
-    const handle = delayRender("remotion-ascii canvas fallback");
-    let id = requestAnimationFrame(() => (id = requestAnimationFrame(paint)));
-    const paint = () => {
-      continueRender(handle);
+    let disposed = false;
+    let requested = false;
+    let handle: number | null = null;
+    let id = 0;
+    const paint = async () => {
+      const root = scene.current;
+      if (!root || !out.current) return;
       placeTexts(texts, W, H, cols, rows, bg, colors);
-      const box = scene.current!.getBoundingClientRect();
-      const sources = [...scene.current!.querySelectorAll("canvas")];
-      setHasCanvas(sources.length > 0);
-      if (!sources.length) return;
-      const ctx = out.current!.getContext("2d", { willReadFrequently: true })!;
+      const box = root.getBoundingClientRect();
+      // Canvases and outermost SVGs, in document order, so later ones cover earlier ones.
+      const sources = [...root.querySelectorAll<HTMLCanvasElement | SVGSVGElement>("canvas, svg")].filter((el) => !el.parentElement!.closest("svg"));
+      setHasSources(sources.length > 0);
+      if (!box.width || !sources.length) return;
+      // Studio scales the composition with CSS; map each source back to composition pixels.
+      const k = W / box.width;
+      const hasSvg = sources.some((el) => el instanceof SVGSVGElement);
+      const pending: Promise<void>[] = [];
+      const layers = sources.map((el) => {
+        const r = el.getBoundingClientRect();
+        let alpha = 1;
+        for (let n: Element | null = el; n && n !== root; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
+        const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
+        const layer = { image: null as HTMLCanvasElement | HTMLImageElement | null, rect, alpha };
+        if (!rect[2] || !rect[3] || !alpha) return layer;
+        if (el instanceof SVGSVGElement) {
+          pending.push(svgImage(el, rect[2], rect[3]).then((image) => { layer.image = image; }, () => {}));
+          return layer;
+        }
+        if (!hasSvg) return { ...layer, image: el };
+        if (!el.width || !el.height) return layer;
+        // Copy live canvases before awaiting SVGs. They may repaint or lose a WebGL buffer during decoding.
+        const image = document.createElement("canvas");
+        image.width = el.width;
+        image.height = el.height;
+        image.getContext("2d")!.drawImage(el, 0, 0);
+        return { image, rect, alpha };
+      });
+      if (pending.length) await Promise.all(pending);
+      if (disposed || !out.current) return;
+      const ctx = out.current.getContext("2d", { willReadFrequently: true })!;
       ctx.reset();
       ctx.fillStyle = `rgb(${bg.join(",")})`;
       ctx.fillRect(0, 0, W, H);
-      // Studio scales the composition with CSS; map each canvas back to composition pixels.
-      const k = W / box.width;
-      for (const c of sources) {
-        const r = c.getBoundingClientRect();
-        ctx.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k);
+      for (const { image, rect, alpha } of layers) {
+        if (!image) continue;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(image, ...rect);
       }
+      ctx.globalAlpha = 1;
       drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
     };
-    return () => { cancelAnimationFrame(id); continueRender(handle); };
-  }, [frame, W, H, cols, rows, bg, colors, texts]);
+    const release = () => {
+      if (handle === null) return;
+      continueRender(handle);
+      handle = null;
+    };
+    const schedule = () => {
+      requested = true;
+      // Let the current capture finish. If Studio advances meanwhile, capture only the newest frame next.
+      if (handle !== null) return;
+      handle = delayRender("remotion-ascii canvas fallback");
+      // Wait two animation frames before reading the scene's canvases.
+      id = requestAnimationFrame(() => (id = requestAnimationFrame(async () => {
+        requested = false;
+        try {
+          await paint();
+        } finally {
+          release();
+          if (!disposed && requested) schedule();
+        }
+      })));
+    };
+    requestPaint.current = schedule;
+    schedule();
+    return () => {
+      disposed = true;
+      requestPaint.current = null;
+      cancelAnimationFrame(id);
+      release();
+    };
+  }, [W, H, cols, rows, bg, colors, texts]);
+  useEffect(() => requestPaint.current?.(), [frame]);
 
   return (
     <AbsoluteFill showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>
       <AbsoluteFill ref={scene} showInTimeline={false}>{children}</AbsoluteFill>
-      <canvas ref={out} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: hasCanvas ? "block" : "none" }} />
+      <canvas ref={out} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: hasSources ? "block" : "none" }} />
     </AbsoluteFill>
   );
 };
