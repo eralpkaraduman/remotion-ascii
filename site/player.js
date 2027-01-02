@@ -105,8 +105,7 @@
     let mode = "video", video = null, term = null, copyTimer, userPaused = false, autoPausing = false;
     const videoBtn = el("button", { type: "button", className: "cast-btn", textContent: "Video" });
     const termBtn = el("button", { type: "button", className: "cast-btn", textContent: "Terminal (asciinema)" });
-    const note = el("span", { className: "cast-note", textContent: "Runs a real terminal emulator (avt) in WASM." });
-    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, note);
+    const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn);
     const playCmd = `asciinema play --loop ${castHref}`;
     const copyBtn = el("button", { type: "button", textContent: "Copy" });
     const cmd = el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn);
@@ -119,7 +118,6 @@
       mode = next;
       videoBtn.setAttribute("aria-pressed", String(mode === "video"));
       termBtn.setAttribute("aria-pressed", String(mode === "terminal"));
-      note.style.visibility = mode === "terminal" ? "visible" : "hidden";
     };
     const ctrl = {
       inView: true,
