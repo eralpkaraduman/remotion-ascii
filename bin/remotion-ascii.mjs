@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Render a composition wrapped in <Ascii> to an asciicast v2 file and, for social presets, an MP4.
+// Render a composition wrapped with ascii() to an asciicast v2 file and, for social presets, an MP4.
 //   npx remotion-ascii <CompositionId> --preset <name> [--cols N] [--loops N] [--bg R,G,B] [--colors MODE] [--out DIR]
 //   npx remotion-ascii join <CompositionId> [--out DIR]   (after a Studio render: join its .cast parts)
 // Run from the Remotion project root.
@@ -55,18 +55,18 @@ if (values.help) { console.log(usage); process.exit(0); }
 const joinOnly = positionals[0] === "join";
 const id = positionals[joinOnly ? 1 : 0];
 // --cols N scales the preset's grid to N columns and keeps its shape, e.g. --preset tui --cols 50 is 50x15.
-const base = PRESETS[values.preset], n = parseInt(values.cols, 10);
+const base = Object.hasOwn(PRESETS, values.preset) ? PRESETS[values.preset] : undefined, n = parseInt(values.cols, 10);
 const p = base && n > 0 ? { ...base, cols: n, rows: Math.max(1, Math.round((n * base.rows) / base.cols)) } : base;
-if (!id || !p) {
-  console.error(usage);
-  process.exit(1);
-}
 const fail = (msg) => { console.error(`${msg}\n\n${usage}`); process.exit(1); };
+if (!id) fail("Give a composition id.");
+if (!p) fail(`--preset must be one of ${Object.keys(PRESETS).join(", ")}. Got "${values.preset}".`);
+for (const flag of ["cols", "loops"])
+  if (values[flag] !== undefined && !/^[1-9]\d*$/.test(values[flag])) fail(`--${flag} must be a whole number above 0. Got "${values[flag]}".`);
 if (values.bg !== undefined && !(/^\d{1,3},\d{1,3},\d{1,3}$/.test(values.bg) && values.bg.split(",").every((v) => +v <= 255)))
   fail(`--bg must be R,G,B with each 0 to 255, e.g. 255,255,255. Got "${values.bg}". Hex and names are not supported, use R,G,B.`);
 if (values.colors !== undefined && !["truecolor", "256", "16", "none"].includes(values.colors))
   fail(`--colors must be truecolor, 256, 16 or none. Got "${values.colors}".`);
-const loops = Math.max(1, parseInt(values.loops, 10) || 1);
+const loops = parseInt(values.loops, 10);
 // A flag that changes the look also changes the name, so modes do not overwrite each other.
 const mode = (values.colors ? `-${values.colors}` : "") + (values.bg ? `-bg${values.bg.split(",").map((v) => (+v).toString(16).padStart(2, "0")).join("")}` : "");
 const name = joinOnly ? id : `${id}-${values.preset}${n > 0 ? `-${n}` : ""}${mode}`;
@@ -83,12 +83,28 @@ const props = JSON.stringify({
   ...(values.bg && { asciiBackground: values.bg.split(",").map(Number) }),
   ...(values.colors && { asciiColors: values.colors }),
 });
-if (video) run("npx", ["remotion", "render", id, video, "--width", w, "--height", h, "--props", props, "--image-format", "png", "--crf", 16]);
-
 const cast = join(values.out, `${name}.cast`);
-const lines = (existsSync(parts) ? readdirSync(parts) : []).sort().map((f) => readFileSync(join(parts, f), "utf8"));
+const castLines = () => (existsSync(parts) ? readdirSync(parts) : []).sort().map((f) => readFileSync(join(parts, f), "utf8"));
+const HOW = `Wrap its component with ascii() and set ascii: true in its defaultProps.`;
+if (video) {
+  const render = (cmd, out, ...more) => {
+    try { run("npx", ["remotion", cmd, id, out, "--width", w, "--height", h, "--props", props, ...more]); }
+    catch { console.error(`\nRemotion could not render "${id}", see above. "npx remotion compositions" lists the ids.`); process.exit(1); }
+  };
+  // One still first: a composition that writes no cast frames fails now, not after the whole video.
+  const still = join(mkdtempSync(join(tmpdir(), "ascii-")), "first.png");
+  render("still", still);
+  if (!castLines()[0]?.startsWith('{"version"')) {
+    console.error(`"${id}" writes no cast frames. ${HOW}`);
+    process.exit(1);
+  }
+  rmSync(parts, { recursive: true, force: true });
+  render("render", video, "--image-format", "png", "--crf", 16);
+}
+
+const lines = castLines();
 if (!lines[0]?.startsWith('{"version"')) {
-  console.error(`No cast frames in ${parts}. Is the composition wrapped in <Ascii>?`);
+  console.error(`No cast frames in ${parts}. ${joinOnly ? "Render in Studio first. " : ""}${HOW}`);
   process.exit(1);
 }
 // Hold the last frame for one frame time: without an end event, a looping player shows it for 0 s and it looks skipped.

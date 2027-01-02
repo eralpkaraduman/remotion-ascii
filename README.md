@@ -61,7 +61,7 @@ For Remotion's own agent skills, see the [Remotion AI skills docs](https://www.r
 
 ![Remotion Studio playing a scene: the ascii checkbox is turned off and on, then asciiColumns changes](https://remotion-ascii.eralp.dev/media/studio.gif)
 
-Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. `asciiColumns`, `asciiBackground` and `asciiColors` are props too. Write `defaultProps` inline so Studio can save changes to them.
+Studio shows an `ascii` checkbox in the props panel. Untick it to see the scene without ASCII. `asciiColumns`, `asciiBackground` and `asciiColors` are props too. Their `<undefined>` checkbox means the prop is not set and the default applies. Untick it to type a value. Write `defaultProps` inline so Studio can save changes to them.
 
 `asciiColumns: 80` sets the grid width in cells, and Studio shows it as a number field. Rows follow from the frame's shape, with cells twice as tall as wide. Without it, each cell is 8x16 px. The CLI ignores it, because its presets set the grid.
 
@@ -71,7 +71,7 @@ The Studio preview converts and draws on the GPU (WebGL2). Renders convert on th
 
 ### Browsers
 
-In Chrome, remotion-ascii captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
+In a current Chrome (tested with 159), remotion-ascii captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
 
 Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML around them is not converted. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas shows unchanged.
 
@@ -81,7 +81,9 @@ Other browsers preview the scene's `<canvas>` elements as ASCII, and the HTML ar
 npx remotion-ascii <CompositionId> [--preset NAME] [--cols N] [--loops N] [--bg R,G,B] [--colors MODE] [--out DIR]
 ```
 
-The command writes an asciicast v2 `.cast` file, and an MP4 for the social presets. The composition needs `ascii: true` in its `defaultProps`. Without it, the command finds no frames and stops.
+The command writes an asciicast v2 `.cast` file, and an MP4 for the social presets. The composition needs `ascii: true` in its `defaultProps`. Without it, the command stops after one test frame.
+
+The preset sets the grid, so the CLI ignores the `asciiColumns` prop. Use `--cols` to change it. Casts grow with the grid and the length: the 14 second [Beach demo](https://remotion-ascii.eralp.dev/documents/Beach.html) is about 9 MB at `tui` and 32 MB at `square`.
 
 | Preset | Grid | Output |
 | --- | --- | --- |
@@ -104,7 +106,7 @@ The command writes an asciicast v2 `.cast` file, and an MP4 for the social prese
 
 Files are named `<CompositionId>-<preset>`, plus a suffix for each of `--cols`, `--colors` and `--bg` that you pass. For example, `Intro-square-16-bgffffff.cast`.
 
-The command prints a preview line that checks the window size and runs `asciinema play --loop <file.cast>`. In the player, Space pauses, `.` steps a frame and Ctrl+C quits.
+The command prints a preview line that checks the window size and runs `asciinema play --loop <file.cast>`. In the player, Space pauses, `.` steps a frame and Ctrl+C quits. If your terminal is too small for the grid, `asciinema convert -f txt <file.cast> -` prints the final screen as text (asciinema 3+).
 
 ### Colors
 
@@ -153,7 +155,7 @@ Leave out `x` and `y` to place the text with CSS instead. It then works like an 
 - Size, rotation and skew do not apply. Each character stays one cell.
 - Opacity, and the alpha of an `rgba()` color, fade the color toward the background. `display: none` and `visibility: hidden` remove the text.
 - Color follows CSS: `style.color` first, then the `color` prop and class rules, then the parent. With no color set anywhere, the text is black.
-- The `color` prop takes `[r, g, b]`. In CSS, use `rgb()`, hex, named or `hsl()` colors. `oklch()`, `lab()` and `color()` throw a TypeError.
+- The `color` prop takes `[r, g, b]`. In `style`, TypeScript accepts only `rgb()` strings with spaces, such as `"rgb(255, 80, 80)"`. Put hex, named or `hsl()` colors in a CSS class. `oklch()`, `lab()` and `color()` throw a TypeError.
 - With `asciiColors` set to `"256"` or `"16"`, the color snaps to that palette.
 - `<AsciiText>` is for letter-by-letter text, such as labels, captions, dialogue and terminal output. Draw shapes and large type in the scene itself, and let the ASCII conversion render them.
 - Each `\n` in `text` starts a new row at the same column. Light box-drawing lines such as `─ │ ╭ ┼` join across cells in the video, for terminal-style frames.
@@ -178,7 +180,7 @@ import { AsciiBox, AsciiText } from "remotion-ascii";
 </AsciiBox>
 ```
 
-`cols` and `rows` set the size in cells, border included. `border` is `"round"` (default), `"square"` or `"double"`. The inside stays transparent, so the scene shows through. Add `fill` to cover it with the background color, for text over busy scenery. Children are laid out with CSS inside the border. Like `<AsciiText>`, it takes `style` and `className`, or `x` and `y` for a fixed cell. Draw other shapes in the scene itself.
+`cols` and `rows` set the size in cells, border included. With `x` and `y`, a parent with a CSS transform moves the content but not the border. `border` is `"round"` (default), `"square"` or `"double"`. The inside stays transparent, so the scene shows through. Add `fill` to cover it with the background color, for text over busy scenery. Children are laid out with CSS inside the border. Like `<AsciiText>`, it takes `style` and `className`, or `x` and `y` for a fixed cell. Draw other shapes in the scene itself.
 
 ## Background and colors
 
@@ -224,4 +226,4 @@ To keep embedded `.cast` files small, use a `tui` preset (`tui` or `tui-small`),
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Remotion has its own [license](https://www.remotion.dev/docs/license), and some companies need a paid one.

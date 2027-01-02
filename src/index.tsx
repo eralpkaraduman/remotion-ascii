@@ -137,11 +137,11 @@ const Ascii: React.FC<Props & { enabled: boolean }> = ({ children, enabled }) =>
   const { bg } = useContext(Opts);
   if (!enabled) return <>{children}</>;
   // The scene sits on the background, so a transparent scene matches it.
-  children = <AbsoluteFill ref={origin} style={{ background: `rgb(${bg.join(",")})` }}>{children}</AbsoluteFill>;
+  children = <AbsoluteFill ref={origin} showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>{children}</AbsoluteFill>;
   return (
     <Texts.Provider value={ctx}>
       {HtmlInCanvas.isSupported() ? <HtmlAscii>{children}</HtmlAscii> : <CanvasAscii>{children}</CanvasAscii>}
-      <AbsoluteFill ref={setLayer} style={{ overflow: "hidden", pointerEvents: "none" }} />
+      <AbsoluteFill ref={setLayer} showInTimeline={false} style={{ overflow: "hidden", pointerEvents: "none" }} />
     </Texts.Provider>
   );
 };
@@ -313,7 +313,8 @@ export type AsciiBoxProps = {
   className?: string;
   /** Cover the inside with the background color, so busy scenery behind does not show through. Default false. */
   fill?: boolean;
-  /** Content inside the border, laid out with CSS in the inner area. Not used with x and y. */
+  /** Content inside the border, laid out with CSS in the inner area. With x and y, a parent with a CSS transform
+   *  moves the content but not the border, so do not place such a box inside one. */
   children?: React.ReactNode;
 };
 
@@ -325,6 +326,7 @@ export const AsciiBox: React.FC<AsciiBoxProps> = ({ cols, rows, border = "round"
   const top = tl + h.repeat(cols - 2) + tr, bottom = bl + h.repeat(cols - 2) + br, side = Array(rows - 2).fill(v).join("\n");
   // Spaces cover what is behind them, so a block of spaces is the fill.
   const inside = fill && cols > 2 && side ? Array(rows - 2).fill(" ".repeat(cols - 2)).join("\n") : "";
+  const { bg } = useContext(Opts);
   const [gc, gr] = useGrid();
   const { width: W, height: H } = useVideoConfig();
   const cw = W / gc, ch = H / gr;
@@ -336,6 +338,10 @@ export const AsciiBox: React.FC<AsciiBoxProps> = ({ cols, rows, border = "round"
         {side && <AsciiText x={x} y={y + 1} text={side} color={color} />}
         {side && <AsciiText x={x + cols - 1} y={y + 1} text={side} color={color} />}
         <AsciiText x={x} y={y + rows - 1} text={bottom} color={color} />
+        {/* Fixed, not absolute, so a positioned parent does not move the children away from the border. */}
+        {children && (
+          <div style={{ position: "fixed", left: (Math.round(x) + 1) * cw, top: (Math.round(y) + 1) * ch, width: (cols - 2) * cw, height: (rows - 2) * ch, color: `rgb(${(color ?? fgFor(bg)).join(",")})` }}>{children}</div>
+        )}
       </>
     );
   }
@@ -383,8 +389,8 @@ const PreviewAscii: React.FC<Props> = ({ children }) => {
     draw.current(() => gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage));
   }, [W, H, cols, rows, bg, colors, texts]);
   return (
-    <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>
-      <HtmlInCanvas width={W} height={H} onPaint={onPaint}>{children}</HtmlInCanvas>
+    <AbsoluteFill showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>
+      <HtmlInCanvas width={W} height={H} onPaint={onPaint} showInTimeline={false}>{children}</HtmlInCanvas>
     </AbsoluteFill>
   );
 };
@@ -447,8 +453,8 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
   }, [W, H, cols, rows, bg, colors, fps, texts, repaint]);
 
   return (
-    <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>
-      <HtmlInCanvas width={W} height={H} onPaint={onPaint}>
+    <AbsoluteFill showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>
+      <HtmlInCanvas width={W} height={H} onPaint={onPaint} showInTimeline={false}>
         {children}
       </HtmlInCanvas>
       {line?.frame === frame && <Artifact filename={`ascii-cast/${String(frame).padStart(6, "0")}.txt`} content={line.text} />}
@@ -494,8 +500,8 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
   }, [frame, W, H, cols, rows, bg, colors, texts]);
 
   return (
-    <AbsoluteFill style={{ background: `rgb(${bg.join(",")})` }}>
-      <AbsoluteFill ref={scene}>{children}</AbsoluteFill>
+    <AbsoluteFill showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>
+      <AbsoluteFill ref={scene} showInTimeline={false}>{children}</AbsoluteFill>
       <canvas ref={out} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: hasCanvas ? "block" : "none" }} />
     </AbsoluteFill>
   );
