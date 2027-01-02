@@ -1,6 +1,8 @@
-[![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii-hero.jpg)](https://remotion-ascii.eralp.dev/documents/remotion-ascii.html)
-
 <!-- include:README.md#intro -->
+
+<!-- include:README.md#install-use -->
+
+[![remotion-ascii: the words turn into ASCII and back](https://remotion-ascii.eralp.dev/media/remotion-ascii-hero.jpg)](https://remotion-ascii.eralp.dev/documents/remotion-ascii.html)
 
 ## Use cases
 
@@ -39,8 +41,6 @@
 29 December 2026
 
 [Earth, with its Moon](./casts/earth.cast)
-
-<!-- include:README.md#install-use -->
 
 ## Learn more
 
