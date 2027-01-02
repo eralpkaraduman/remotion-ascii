@@ -25,9 +25,12 @@
     fast.play().then(async () => {
       fast.classList.remove("hero-hidden");
       // Download the whole high-res file before the swap, so it cannot stall once it replaces the fast one.
-      const file = await fetch(hero.src.replace(/\.jpg$/, "-hd.mp4"));
-      if (!file.ok) return;
-      const hd = add(URL.createObjectURL(await file.blob()));
+      // A failed download keeps the fast video.
+      const file = await fetch(hero.src.replace(/\.jpg$/, "-hd.mp4"))
+        .then((r) => (r.ok ? r.blob() : null))
+        .catch(() => null);
+      if (!file) return;
+      const hd = add(URL.createObjectURL(file));
       hd.play().then(() => {
         hd.addEventListener("seeked", () => {
           hd.classList.remove("hero-hidden");
@@ -107,7 +110,7 @@
     const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, cmdBtn, note);
     const playCmd = `asciinema play --loop ${castHref}`;
     const copyBtn = el("button", { type: "button", textContent: "Copy" });
-    const dlLink = el("a", { className: "cast-dl", href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
+    const dlLink = el("a", { href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
     const cmdPanel = el("div", { className: "cast-cmd-panel" }, el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn), dlLink);
 
     const setMode = (next) => {
