@@ -12,33 +12,36 @@
     return v;
   };
 
+  // Downloads the whole sharp file while the small one plays, then swaps them at the same moment of the loop,
+  // so it cannot stall. A failed download keeps the small video.
+  const sharpen = async (low, url, onSwap) => {
+    const file = await fetch(url).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+    const fullscreen = () => document.fullscreenElement === low || low.webkitDisplayingFullscreen;
+    if (!file || !low.isConnected || fullscreen()) return;
+    const sharp = mutedVideo(URL.createObjectURL(file), low.getAttribute("aria-label"));
+    sharp.className = "staged-hidden";
+    low.after(sharp);
+    sharp.play().then(() => {
+      sharp.addEventListener("seeked", () => {
+        if (!low.isConnected || fullscreen()) return sharp.remove();
+        if (low.paused) sharp.pause();
+        sharp.className = "";
+        low.remove();
+        onSwap(sharp);
+      }, { once: true });
+      sharp.currentTime = low.currentTime;
+    }, () => sharp.remove());
+  };
+
   // The home page hero shows three stacked stages: still, fast MP4, high-res MP4. Each stays until the next one plays.
   const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
   if (hero) {
-    const add = (src) => {
-      const v = mutedVideo(src, hero.alt);
-      v.className = "hero-hidden";
-      hero.parentElement.append(v);
-      return v;
-    };
-    const fast = add(hero.src.replace(/\.jpg$/, ".mp4"));
-    fast.play().then(async () => {
-      fast.classList.remove("hero-hidden");
-      // Download the whole high-res file before the swap, so it cannot stall once it replaces the fast one.
-      // A failed download keeps the fast video.
-      const file = await fetch(hero.src.replace(/\.jpg$/, "-hd.mp4"))
-        .then((r) => (r.ok ? r.blob() : null))
-        .catch(() => null);
-      if (!file) return;
-      const hd = add(URL.createObjectURL(file));
-      hd.play().then(() => {
-        hd.addEventListener("seeked", () => {
-          hd.classList.remove("hero-hidden");
-          fast.remove();
-          hero.remove();
-        }, { once: true });
-        hd.currentTime = fast.currentTime;
-      }, () => hd.remove());
+    const fast = mutedVideo(hero.src.replace(/\.jpg$/, ".mp4"), hero.alt);
+    fast.className = "staged-hidden";
+    hero.parentElement.append(fast);
+    fast.play().then(() => {
+      fast.className = "";
+      sharpen(fast, hero.src.replace(/\.jpg$/, "-hd.mp4"), () => hero.remove());
     }, () => fast.remove());
   }
 
@@ -69,7 +72,7 @@
     const castHref = link.href;
     const alt = link.textContent.trim();
     const posterUrl = castHref.replace(/\.cast$/, ".jpg");
-    const mp4Url = castHref.replace(/\.cast$/, ".mp4");
+    const videoUrl = (size) => castHref.replace(/\.cast$/, `-${size}.mp4`);
     slot.classList.add("cast-player", "cast-box");
 
     let mode = "video", video = null, term = null, copyTimer, inView = false, userPaused = false, autoPaused = false;
@@ -91,15 +94,27 @@
       if (video && !video.paused) { autoPaused = true; video.pause(); }
       term?.pause();
     };
+    // Remembers whether the visitor paused, across both videos.
+    const watch = (v) => {
+      v.addEventListener("play", () => { userPaused = false; });
+      v.addEventListener("pause", () => { if (v.isConnected) { userPaused = !autoPaused; autoPaused = false; } });
+    };
     const mountVideo = (autoplay) => {
       term?.dispose?.();
       term = null;
       userPaused = false;
       setMode("video");
-      video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, preload: "none", poster: posterUrl, src: mp4Url });
+      video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, controls: true, preload: "none", poster: posterUrl, src: videoUrl("low") });
       video.setAttribute("aria-label", alt);
-      video.addEventListener("play", () => { userPaused = false; });
-      video.addEventListener("pause", () => { userPaused = !autoPaused; autoPaused = false; });
+      watch(video);
+      // Only a video that plays fetches its sharp version.
+      video.addEventListener("playing", () => sharpen(video, videoUrl("hd"), (sharp) => {
+        sharp.controls = true;
+        // A swap of a paused video pauses the new one. That event must not count as a new choice by the visitor.
+        if (sharp.paused) autoPaused = !userPaused;
+        watch(sharp);
+        video = sharp;
+      }), { once: true });
       slot.replaceChildren(video);
       if (autoplay) video.play().catch(() => {});
     };

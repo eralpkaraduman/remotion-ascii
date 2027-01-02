@@ -13,13 +13,26 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
 const still = "scale='min(720,iw)':-2:flags=lanczos";
-// Ordered so "-hero-hd.mp4"/"-hero.mp4"/"-hero.jpg"/"-og.jpg" match before ".mp4"/".jpg"/".gif".
+// Scales the longer side to at most n px, never up.
+const within = (n) => `scale='if(gt(iw,ih),min(${n},iw),-2)':'if(gt(iw,ih),-2,min(${n},ih))':flags=lanczos`;
+const h264 = (vf, crf) => ["-an", "-vf", vf, "-c:v", "libx264", "-profile:v", "main", "-preset", "slow", "-crf", crf, "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
+// A card for a demo page: the ASCII frame with a play button drawn in the middle.
+const OG = "scale=1200:630:force_original_aspect_ratio=decrease:flags=lanczos,pad=1200:630:-1:-1:black";
+const TRIANGLE = "between(X,575,648)*lte(abs(Y-315),(648-X)*0.575)";
+const RING = "between(hypot(X-600,Y-315),86,96)";
+const WHITE = `'255*max(${TRIANGLE},${RING})'`;
+const PLAY = `${OG}[card];color=black:s=1200x630,format=rgba,geq=r=${WHITE}:g=${WHITE}:b=${WHITE}:a='if(max(${TRIANGLE},${RING}),255,if(lte(hypot(X-600,Y-315),86),215,0))'[button];[card][button]overlay`;
+// Ordered so a longer suffix matches before the shorter one it ends with.
+// "-low.mp4" shows first; the page then swaps in "-hd.mp4", which gets the best quality that fits in 2.5 MB.
 const OUTPUTS = {
   "-hero-hd.mp4": { loop: true, args: ["-an", "-c:v", "libx264", "-profile:v", "main", "-level", "4.0", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] },
   "-hero.mp4": { loop: true, args: ["-an", "-vf", "scale='min(600,iw)':-2:flags=lanczos", "-c:v", "libx264", "-profile:v", "main", "-level", "4.0", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] },
   "-hero.jpg": { loop: true, args: ["-frames:v", "1", "-vf", still, "-q:v", "4"] },
-  "-og.jpg": { seek: true, maxBytes: 6e5, args: ["-frames:v", "1", "-vf", "scale=1200:630:force_original_aspect_ratio=decrease:flags=lanczos,pad=1200:630:-1:-1:black", "-q:v", "2"] },
-  ".mp4": { seek: false, args: ["-an", "-vf", still, "-c:v", "libx264", "-preset", "slow", "-crf", "34", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] },
+  // The loop post's plain card, for the home page and every page that is not a demo.
+  "-site.jpg": { loop: true, fromVideo: true, seek: true, maxBytes: 6e5, args: ["-frames:v", "1", "-vf", OG, "-q:v", "2"] },
+  "-og.jpg": { seek: true, maxBytes: 6e5, args: ["-frames:v", "1", "-filter_complex", PLAY, "-q:v", "2"] },
+  "-low.mp4": { args: h264(within(480), "32") },
+  "-hd.mp4": { fit: 2.5e6, args: h264(within(1280), "23") },
   ".jpg": { seek: true, args: ["-frames:v", "1", "-vf", still, "-q:v", "4"] },
   ".gif": { loop: true, args: ["-vf", "fps=8,scale=600:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128", "-loop", "0"] },
 };
@@ -102,8 +115,11 @@ for (const slug of todo) {
     if (file.endsWith(".cast")) copyFileSync(rendered(".cast"), out);
     else {
       // Every loop composition is 30 fps so far.
-      const input = output.loop ? ["-framerate", "30", "-pattern_type", "glob", "-i", join(frames, "*.png")] : [...(output.seek ? ["-ss", at] : []), "-i", source];
-      execFileSync("ffmpeg", ["-v", "error", "-y", ...input, ...output.args, out], { stdio: "inherit" });
+      // "fit" caps the bitrate so a long or busy clip stays under the size limit.
+      const seconds = output.fit && Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source], { encoding: "utf8" }));
+      const rate = output.fit ? ["-maxrate", String(Math.floor((output.fit * 8) / seconds)), "-bufsize", String(Math.floor((output.fit * 8) / seconds))] : [];
+      const input = output.loop && !output.fromVideo ? ["-framerate", "30", "-pattern_type", "glob", "-i", join(frames, "*.png")] : [...(output.seek ? ["-ss", at] : []), "-i", source];
+      execFileSync("ffmpeg", ["-v", "error", "-y", ...input, ...output.args, ...rate, out], { stdio: "inherit" });
       console.log(`${basename(file)} ${(statSync(out).size / 1e6).toFixed(2)} MB`);
       const problem = sizeProblem(out, basename(file));
       if (problem) throw new Error(problem);
