@@ -5,41 +5,38 @@
   const base = new URL(".", document.querySelector('script[src*="custom.js"]').src);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // The home page hero loads in three seamless stacked stages: static still -> fast MP4 -> high-res MP4.
-  // Videos mount inside the hero link (hidden until playing) so Safari loads them eagerly and never flashes blank.
+  // play() is what makes iOS Safari load a video, so nothing here waits for "canplay" first.
+  const mutedVideo = (src, label) => {
+    const v = Object.assign(document.createElement("video"), { muted: true, defaultMuted: true, loop: true, playsInline: true, src });
+    v.setAttribute("aria-label", label);
+    return v;
+  };
+
+  // The home page hero shows three stacked stages: still, fast MP4, high-res MP4. Each stays until the next one plays.
   const hero = !still && document.querySelector('.tsd-typography img[src$="media/remotion-ascii-hero.jpg"]');
   if (hero) {
-    const box = hero.parentElement;
-    const makeVideo = (src, onReady) => {
-      const v = Object.assign(document.createElement("video"), { className: "hero-hidden", muted: true, defaultMuted: true, loop: true, playsInline: true, preload: "auto" });
-      v.setAttribute("muted", "");
-      v.setAttribute("playsinline", "");
-      v.setAttribute("webkit-playsinline", "");
-      v.setAttribute("aria-label", hero.alt);
-      v.addEventListener("canplay", onReady, { once: true });
-      v.src = src;
-      box.append(v);
+    const add = (src) => {
+      const v = mutedVideo(src, hero.alt);
+      v.className = "hero-hidden";
+      hero.parentElement.append(v);
       return v;
     };
-    const fast = makeVideo(hero.src.replace(/\.jpg$/, ".mp4"), () => {
-      fast.play().then(() => {
-        fast.classList.remove("hero-hidden");
-        const hd = makeVideo(hero.src.replace(/\.jpg$/, "-hd.mp4"), () => {
-          const reveal = () => hd.play().then(() => {
-            hd.classList.remove("hero-hidden");
-            fast.remove();
-            hero.remove();
-          }, () => hd.remove());
-          const target = fast.currentTime;
-          if (target > 0.05) {
-            hd.addEventListener("seeked", reveal, { once: true });
-            hd.currentTime = target;
-          } else {
-            reveal();
-          }
-        });
-      }, () => fast.remove());
-    });
+    const fast = add(hero.src.replace(/\.jpg$/, ".mp4"));
+    fast.play().then(async () => {
+      fast.classList.remove("hero-hidden");
+      // Download the whole high-res file before the swap, so it cannot stall once it replaces the fast one.
+      const file = await fetch(hero.src.replace(/\.jpg$/, "-hd.mp4"));
+      if (!file.ok) return;
+      const hd = add(URL.createObjectURL(await file.blob()));
+      hd.play().then(() => {
+        hd.addEventListener("seeked", () => {
+          hd.classList.remove("hero-hidden");
+          fast.remove();
+          hero.remove();
+        }, { once: true });
+        hd.currentTime = fast.currentTime;
+      }, () => hd.remove());
+    }, () => fast.remove());
   }
 
   let loading;
@@ -86,16 +83,16 @@
         let video = null, inView = false;
         slot._onView = (visible) => {
           inView = visible;
-          if (visible && !video) {
-            video = el("video", { muted: true, defaultMuted: true, loop: true, playsInline: true, poster: posterUrl, src: mp4Url });
-            video.setAttribute("aria-label", alt);
-            video.addEventListener("canplay", () => {
-              img.replaceWith(video);
-              if (inView) video.play().catch(() => { video.replaceWith(img); video = null; });
-            }, { once: true });
-          } else if (video?.isConnected) {
-            visible ? video.play().catch(() => {}) : video.pause();
+          if (!visible) return video?.pause();
+          if (!video) {
+            video = mutedVideo(mp4Url, alt);
+            video.poster = posterUrl;
+            img.replaceWith(video);
           }
+          video.play().catch(() => {
+            // Blocked autoplay keeps the still. A pause from scrolling away also rejects, and is not a failure.
+            if (inView) { video.replaceWith(img); video = null; }
+          });
         };
         viewport.observe(slot);
       }
