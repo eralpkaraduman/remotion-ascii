@@ -18,22 +18,57 @@ const areas = () => {
     for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4] += px[i];
     return sum.map((v) => Math.round(v / (w * h)));
   };
+  const whitePixels = ctx.getImageData(180, 110, 40, 40).data;
+  const glyphs = whitePixels.some((v, i) => i % 4 === 0 && v === 0) && whitePixels.some((v, i) => i % 4 === 0 && v > 200);
   const result = {
     red: mean(0, 0, 160, 96), gap: mean(160, 0, 40, 96), cyan: mean(200, 0, 40, 96),
-    green: mean(240, 0, 40, 96), faded: mean(0, 96, 160, 96), white: mean(160, 96, 160, 96),
+    green: mean(240, 0, 40, 96), faded: mean(0, 96, 160, 96), white: mean(160, 96, 120, 96), glyphs,
   };
   return result.cyan[1] || result.white[0] ? result : null;
 };
 
+// Sample the displayed canvas during playback. Both markers alternate between cyan and yellow together.
+const playback = async () => {
+  const canvas = [...document.querySelectorAll("canvas")].find((c) => c.width === 320 && c.height === 192 && c.offsetParent);
+  const ctx = canvas.getContext("2d");
+  const marker = (x, y) => {
+    const px = ctx.getImageData(x, y, 24, 32).data;
+    let delta = 0;
+    for (let i = 0; i < px.length; i += 4) delta += px[i] - px[i + 2];
+    return Math.sign(delta);
+  };
+  let changes = 0, mismatches = 0, last = marker(208, 32);
+  const end = performance.now() + 3000;
+  while (performance.now() < end) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const current = marker(208, 32);
+    if (current !== marker(288, 128)) mismatches++;
+    if (current && current !== last) changes++;
+    last = current;
+  }
+  return { changes, mismatches };
+};
+
 const check = async (browser, url) => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  // Model a decode that takes longer than one video frame, without slowing Studio's clock.
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.src.startsWith("data:image/svg+xml")) await new Promise((resolve) => setTimeout(resolve, 125));
+    };
+  });
   await page.goto(url);
   const got = await page.waitForFunction(areas, null, { timeout: 30000 }).then((h) => h.jsonValue());
-  const { red, gap, cyan, green, faded, white } = got;
-  const ok = red[0] > 5 && red[1] < 2 && red[2] < 2 && gap.every((v) => v < 2) &&
+  const { red, gap, cyan, green, faded, white, glyphs } = got;
+  const staticOk = red[0] > 5 && red[1] < 2 && red[2] < 2 && gap.every((v) => v < 2) &&
     cyan[0] < 2 && cyan[1] > 20 && cyan[2] > 20 && green[0] < 2 && green[1] > 20 && green[2] < 2 &&
-    faded[0] > 0 && faded[0] < white[0] * 0.7;
-  console.log(`${browser.browserType().name()} ${browser.version()}: ${ok ? "ok" : "FAILED"} ${JSON.stringify(got)}`);
+    faded[0] > 0 && faded[0] < white[0] * 0.7 && glyphs;
+  await page.keyboard.press("Space");
+  const motion = await page.evaluate(playback);
+  const ok = staticOk && motion.changes >= 2 && motion.mismatches === 0;
+  console.log(`${browser.browserType().name()} ${browser.version()}: ${ok ? "ok" : "FAILED"} ${JSON.stringify({ ...got, ...motion })}`);
   if (!ok) process.exitCode = 1;
 };
 

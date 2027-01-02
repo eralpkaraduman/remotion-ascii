@@ -493,65 +493,91 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
   const scene = useRef<HTMLDivElement>(null);
   const out = useRef<HTMLCanvasElement>(null);
   const [hasSources, setHasSources] = useState(true);
+  const requestPaint = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    // Read two animation frames later, after the scene's canvases have drawn this frame. Renders wait for it.
-    const handle = delayRender("remotion-ascii canvas fallback");
-    let stale = false;
+    let disposed = false;
+    let requested = false;
+    let handle: number | null = null;
+    let id = 0;
     const paint = async () => {
-      try {
-        const root = scene.current;
-        if (!root || !out.current) return;
-        placeTexts(texts, W, H, cols, rows, bg, colors);
-        const box = root.getBoundingClientRect();
-        // Canvases and outermost SVGs, in document order, so later ones cover earlier ones.
-        const sources = [...root.querySelectorAll<HTMLCanvasElement | SVGSVGElement>("canvas, svg")].filter((el) => !el.parentElement!.closest("svg"));
-        setHasSources(sources.length > 0);
-        if (!box.width || !sources.length) return;
-        // Studio scales the composition with CSS; map each source back to composition pixels.
-        const k = W / box.width;
-        const hasSvg = sources.some((el) => el instanceof SVGSVGElement);
-        const pending: Promise<void>[] = [];
-        const layers = sources.map((el) => {
-          const r = el.getBoundingClientRect();
-          let alpha = 1;
-          for (let n: Element | null = el; n && n !== root; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
-          const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
-          const layer = { image: null as HTMLCanvasElement | HTMLImageElement | null, rect, alpha };
-          if (!rect[2] || !rect[3] || !alpha) return layer;
-          if (el instanceof SVGSVGElement) {
-            pending.push(svgImage(el, rect[2], rect[3]).then((image) => { layer.image = image; }, () => {}));
-            return layer;
-          }
-          if (!hasSvg) return { ...layer, image: el };
-          if (!el.width || !el.height) return layer;
-          // Copy live canvases before awaiting SVGs. They may repaint or lose a WebGL buffer during decoding.
-          const image = document.createElement("canvas");
-          image.width = el.width;
-          image.height = el.height;
-          image.getContext("2d")!.drawImage(el, 0, 0);
-          return { image, rect, alpha };
-        });
-        if (pending.length) await Promise.all(pending);
-        if (stale || !out.current) return;
-        const ctx = out.current.getContext("2d", { willReadFrequently: true })!;
-        ctx.reset();
-        ctx.fillStyle = `rgb(${bg.join(",")})`;
-        ctx.fillRect(0, 0, W, H);
-        for (const { image, rect, alpha } of layers) {
-          if (!image) continue;
-          ctx.globalAlpha = alpha;
-          ctx.drawImage(image, ...rect);
+      const root = scene.current;
+      if (!root || !out.current) return;
+      placeTexts(texts, W, H, cols, rows, bg, colors);
+      const box = root.getBoundingClientRect();
+      // Canvases and outermost SVGs, in document order, so later ones cover earlier ones.
+      const sources = [...root.querySelectorAll<HTMLCanvasElement | SVGSVGElement>("canvas, svg")].filter((el) => !el.parentElement!.closest("svg"));
+      setHasSources(sources.length > 0);
+      if (!box.width || !sources.length) return;
+      // Studio scales the composition with CSS; map each source back to composition pixels.
+      const k = W / box.width;
+      const hasSvg = sources.some((el) => el instanceof SVGSVGElement);
+      const pending: Promise<void>[] = [];
+      const layers = sources.map((el) => {
+        const r = el.getBoundingClientRect();
+        let alpha = 1;
+        for (let n: Element | null = el; n && n !== root; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
+        const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
+        const layer = { image: null as HTMLCanvasElement | HTMLImageElement | null, rect, alpha };
+        if (!rect[2] || !rect[3] || !alpha) return layer;
+        if (el instanceof SVGSVGElement) {
+          pending.push(svgImage(el, rect[2], rect[3]).then((image) => { layer.image = image; }, () => {}));
+          return layer;
         }
-        ctx.globalAlpha = 1;
-        drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
-      } finally {
-        if (!stale) continueRender(handle);
+        if (!hasSvg) return { ...layer, image: el };
+        if (!el.width || !el.height) return layer;
+        // Copy live canvases before awaiting SVGs. They may repaint or lose a WebGL buffer during decoding.
+        const image = document.createElement("canvas");
+        image.width = el.width;
+        image.height = el.height;
+        image.getContext("2d")!.drawImage(el, 0, 0);
+        return { image, rect, alpha };
+      });
+      if (pending.length) await Promise.all(pending);
+      if (disposed || !out.current) return;
+      const ctx = out.current.getContext("2d", { willReadFrequently: true })!;
+      ctx.reset();
+      ctx.fillStyle = `rgb(${bg.join(",")})`;
+      ctx.fillRect(0, 0, W, H);
+      for (const { image, rect, alpha } of layers) {
+        if (!image) continue;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(image, ...rect);
       }
+      ctx.globalAlpha = 1;
+      drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
     };
-    let id = requestAnimationFrame(() => (id = requestAnimationFrame(paint)));
-    return () => { stale = true; cancelAnimationFrame(id); continueRender(handle); };
-  }, [frame, W, H, cols, rows, bg, colors, texts]);
+    const release = () => {
+      if (handle === null) return;
+      continueRender(handle);
+      handle = null;
+    };
+    const schedule = () => {
+      requested = true;
+      // Let the current capture finish. If Studio advances meanwhile, capture only the newest frame next.
+      if (handle !== null) return;
+      handle = delayRender("remotion-ascii canvas fallback");
+      // Wait two animation frames before reading the scene's canvases.
+      id = requestAnimationFrame(() => (id = requestAnimationFrame(async () => {
+        requested = false;
+        try {
+          await paint();
+        } finally {
+          release();
+          if (!disposed && requested) schedule();
+        }
+      })));
+    };
+    requestPaint.current = schedule;
+    schedule();
+    return () => {
+      disposed = true;
+      requestPaint.current = null;
+      cancelAnimationFrame(id);
+      release();
+    };
+  }, [W, H, cols, rows, bg, colors, texts]);
+  useEffect(() => requestPaint.current?.(), [frame]);
 
   return (
     <AbsoluteFill showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>
