@@ -44,7 +44,7 @@ export const BoxProbeComposition = () => (
   <Composition id="BoxProbe" component={ascii(Boxes)} schema={asciiSchema} defaultProps={{ ascii: true }} width={256} height={192} fps={30} durationInFrames={1} />
 );
 
-// Plain SVG layers for scripts/preview-check.mjs: a gradient, opacity on a wrapper, CSS placement and an empty gap.
+// Layers for scripts/preview-check.mjs: SVG paint and layout, a canvas partly covered by SVG, and an empty gap.
 const Svg: React.FC<{ left: number; top: number; width: number; fill: string; children?: React.ReactNode }> = ({ left, top, width, fill, children }) => (
   <svg width={width} height={96} viewBox={`0 0 ${width} 96`} style={{ position: "absolute", left, top }}>
     {children}
@@ -56,7 +56,15 @@ const Layers: React.FC = () => (
     <Svg left={0} top={0} width={160} fill="url(#red)">
       <defs><linearGradient id="red"><stop offset="0" stopColor="rgb(255,0,0)" /><stop offset="1" stopColor="rgb(230,0,0)" /></linearGradient></defs>
     </Svg>
-    <Svg left={240} top={0} width={80} fill="rgb(0,255,0)" />
+    <canvas width={80} height={96} style={{ position: "absolute", left: 200, top: 0 }} ref={(el) => {
+      if (!el) return;
+      const ctx = el.getContext("2d")!;
+      ctx.fillStyle = "cyan";
+      ctx.fillRect(0, 0, el.width, el.height);
+    }} />
+    <svg style={{ position: "absolute", left: 240, top: 0, width: "25%", height: 96, fill: "lime" }}>
+      <rect width={80} height={96} />
+    </svg>
     <div style={{ position: "absolute", left: 0, top: 96, opacity: 0.35 }}><Svg left={0} top={0} width={160} fill="white" /></div>
     <div style={{ position: "absolute", left: 160, top: 96 }}><Svg left={0} top={0} width={160} fill="white" /></div>
   </AbsoluteFill>

@@ -1,23 +1,12 @@
 // Safari and Firefox lack HTML-in-canvas, so there Studio previews the scene's canvases and SVGs. This opens the
 // SvgProbe scene in Playwright's builds of both and fails if the ASCII preview does not show its layers.
-// Usage: node scripts/preview-check.mjs [firefox|webkit...]   (first: npx playwright install firefox webkit)
+// Usage: pnpm run preview-check [firefox|webkit...]   (first: pnpm exec playwright install firefox webkit)
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as playwright from "playwright";
-
-const site = mkdtempSync(join(tmpdir(), "preview-"));
-execFileSync("npx", ["remotion", "bundle", "src/index.tsx", "--out-dir", site, "--log=error"], { cwd: join(import.meta.dirname, "..", "examples", "demos"), stdio: "inherit" });
-// Studio is a single page: any path that is not a file gets index.html.
-const server = createServer((req, res) => {
-  let file = join(site, new URL(req.url, "http://x").pathname);
-  if (!existsSync(file) || !statSync(file).isFile()) file = join(site, "index.html");
-  res.setHeader("content-type", { js: "text/javascript", html: "text/html", css: "text/css" }[file.split(".").pop()] ?? "application/octet-stream");
-  res.end(readFileSync(file));
-});
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
 // The average color of each area of the preview's canvas, or null while it has not drawn.
 const areas = () => {
@@ -29,21 +18,48 @@ const areas = () => {
     for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4] += px[i];
     return sum.map((v) => Math.round(v / (w * h)));
   };
-  const result = { red: mean(0, 0, 160, 96), gap: mean(160, 0, 80, 96), green: mean(240, 0, 80, 96), faded: mean(0, 96, 160, 96), white: mean(160, 96, 160, 96) };
-  return result.white[0] ? result : null;
+  const result = {
+    red: mean(0, 0, 160, 96), gap: mean(160, 0, 40, 96), cyan: mean(200, 0, 40, 96),
+    green: mean(240, 0, 40, 96), faded: mean(0, 96, 160, 96), white: mean(160, 96, 160, 96),
+  };
+  return result.cyan[1] || result.white[0] ? result : null;
 };
 
-let failed = false;
-for (const name of process.argv.slice(2).length ? process.argv.slice(2) : ["firefox", "webkit"]) {
-  const browser = await playwright[name].launch();
+const check = async (browser, url) => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  await page.goto(`http://127.0.0.1:${server.address().port}/?/SvgProbe`); // a bundled Studio reads the composition from the query
-  const got = await page.waitForFunction(areas, null, { timeout: 60000 }).then((h) => h.jsonValue(), () => null);
-  const ok = got && got.red[0] > 5 && got.red[1] < 2 && got.green[1] > 20 && got.green[0] < 2 && got.gap.every((v) => v < 2) && got.faded[0] > 0 && got.faded[0] < got.white[0] * 0.7;
-  console.log(`${name} ${browser.version()}: ${ok ? "ok" : "FAILED"} ${JSON.stringify(got)}`);
-  failed ||= !ok;
-  await browser.close();
+  await page.goto(url);
+  const got = await page.waitForFunction(areas, null, { timeout: 30000 }).then((h) => h.jsonValue());
+  const { red, gap, cyan, green, faded, white } = got;
+  const ok = red[0] > 5 && red[1] < 2 && red[2] < 2 && gap.every((v) => v < 2) &&
+    cyan[0] < 2 && cyan[1] > 20 && cyan[2] > 20 && green[0] < 2 && green[1] > 20 && green[2] < 2 &&
+    faded[0] > 0 && faded[0] < white[0] * 0.7;
+  console.log(`${browser.browserType().name()} ${browser.version()}: ${ok ? "ok" : "FAILED"} ${JSON.stringify(got)}`);
+  if (!ok) process.exitCode = 1;
+};
+
+const site = mkdtempSync(join(tmpdir(), "preview-"));
+const server = createServer((req, res) => {
+  const path = new URL(req.url, "http://localhost").pathname;
+  const file = join(site, path === "/" ? "index.html" : path);
+  if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
+  res.setHeader("content-type", { js: "text/javascript", html: "text/html", css: "text/css" }[file.split(".").pop()] ?? "application/octet-stream");
+  res.end(readFileSync(file));
+});
+try {
+  execFileSync("pnpm", ["exec", "remotion", "bundle", "src/index.tsx", "--out-dir", site, "--log=error"], { cwd: join(import.meta.dirname, "..", "examples", "demos"), stdio: "inherit" });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}/?/SvgProbe`; // bundled Studio reads the composition from the query
+  const names = process.argv.slice(2);
+  for (const name of names.length ? names : ["firefox", "webkit"]) {
+    try {
+      const browser = await playwright[name].launch();
+      try { await check(browser, url); } finally { await browser.close(); }
+    } catch (error) {
+      console.error(`${name}: ${error.message}`);
+      process.exitCode = 1;
+    }
+  }
+} finally {
+  server.close();
+  rmSync(site, { recursive: true, force: true });
 }
-server.close();
-rmSync(site, { recursive: true, force: true });
-process.exit(failed ? 1 : 0);

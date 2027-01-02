@@ -466,8 +466,15 @@ const RenderAscii: React.FC<Props> = ({ children }) => {
 // its own attributes and inline styles, not CSS classes or styles set on the elements around it.
 const svgImage = async (el: SVGSVGElement, width: number, height: number) => {
   const copy = el.cloneNode(true) as SVGSVGElement;
-  if (!copy.hasAttribute("viewBox")) copy.setAttribute("viewBox", `0 0 ${el.width.baseVal.value} ${el.height.baseVal.value}`);
-  copy.removeAttribute("style");
+  if (!copy.hasAttribute("viewBox")) {
+    const style = getComputedStyle(el);
+    copy.setAttribute("viewBox", `0 0 ${parseFloat(style.width) || width} ${parseFloat(style.height) || height}`);
+  }
+  // Position, scale and opacity are applied when compositing. Keep inline paint styles like fill and color.
+  for (const prop of ["position", "inset", "left", "right", "top", "bottom", "margin", "transform", "opacity"]) copy.style.removeProperty(prop);
+  copy.removeAttribute("opacity");
+  copy.style.setProperty("width", `${width}px`, "important");
+  copy.style.setProperty("height", `${height}px`, "important");
   copy.setAttribute("width", `${width}`);
   copy.setAttribute("height", `${height}`);
   const img = new Image();
@@ -485,50 +492,71 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
   const { bg, colors } = useContext(Opts);
   const scene = useRef<HTMLDivElement>(null);
   const out = useRef<HTMLCanvasElement>(null);
-  const [hasCanvas, setHasCanvas] = useState(true);
+  const [hasSources, setHasSources] = useState(true);
 
   useEffect(() => {
     // Read two animation frames later, after the scene's canvases have drawn this frame. Renders wait for it.
     const handle = delayRender("remotion-ascii canvas fallback");
-    let id = requestAnimationFrame(() => (id = requestAnimationFrame(paint)));
     let stale = false;
     const paint = async () => {
-      placeTexts(texts, W, H, cols, rows, bg, colors);
-      const box = scene.current!.getBoundingClientRect();
-      // Canvases and outermost SVGs, in document order, so later ones cover earlier ones.
-      const sources = [...scene.current!.querySelectorAll<HTMLCanvasElement | SVGSVGElement>("canvas, svg")].filter((e) => !e.parentElement!.closest("svg"));
-      // Studio scales the composition with CSS; map each source back to composition pixels.
-      const k = W / box.width;
-      const layers = await Promise.all(sources.map(async (el) => {
-        const r = el.getBoundingClientRect();
-        let alpha = 1;
-        for (let n: Element | null = el; n && n !== scene.current; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
-        const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
-        const image = el instanceof SVGSVGElement ? await svgImage(el, rect[2], rect[3]).catch(() => null) : el;
-        return { image, rect, alpha };
-      }));
-      continueRender(handle);
-      if (stale) return;
-      setHasCanvas(sources.length > 0);
-      if (!sources.length) return;
-      const ctx = out.current!.getContext("2d", { willReadFrequently: true })!;
-      ctx.reset();
-      ctx.fillStyle = `rgb(${bg.join(",")})`;
-      ctx.fillRect(0, 0, W, H);
-      for (const { image, rect, alpha } of layers) {
-        ctx.globalAlpha = alpha;
-        if (image && rect[2] && rect[3]) ctx.drawImage(image, ...rect);
+      try {
+        const root = scene.current;
+        if (!root || !out.current) return;
+        placeTexts(texts, W, H, cols, rows, bg, colors);
+        const box = root.getBoundingClientRect();
+        // Canvases and outermost SVGs, in document order, so later ones cover earlier ones.
+        const sources = [...root.querySelectorAll<HTMLCanvasElement | SVGSVGElement>("canvas, svg")].filter((el) => !el.parentElement!.closest("svg"));
+        setHasSources(sources.length > 0);
+        if (!box.width || !sources.length) return;
+        // Studio scales the composition with CSS; map each source back to composition pixels.
+        const k = W / box.width;
+        const hasSvg = sources.some((el) => el instanceof SVGSVGElement);
+        const pending: Promise<void>[] = [];
+        const layers = sources.map((el) => {
+          const r = el.getBoundingClientRect();
+          let alpha = 1;
+          for (let n: Element | null = el; n && n !== root; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
+          const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
+          const layer = { image: null as HTMLCanvasElement | HTMLImageElement | null, rect, alpha };
+          if (!rect[2] || !rect[3] || !alpha) return layer;
+          if (el instanceof SVGSVGElement) {
+            pending.push(svgImage(el, rect[2], rect[3]).then((image) => { layer.image = image; }, () => {}));
+            return layer;
+          }
+          if (!hasSvg) return { ...layer, image: el };
+          if (!el.width || !el.height) return layer;
+          // Copy live canvases before awaiting SVGs. They may repaint or lose a WebGL buffer during decoding.
+          const image = document.createElement("canvas");
+          image.width = el.width;
+          image.height = el.height;
+          image.getContext("2d")!.drawImage(el, 0, 0);
+          return { image, rect, alpha };
+        });
+        if (pending.length) await Promise.all(pending);
+        if (stale || !out.current) return;
+        const ctx = out.current.getContext("2d", { willReadFrequently: true })!;
+        ctx.reset();
+        ctx.fillStyle = `rgb(${bg.join(",")})`;
+        ctx.fillRect(0, 0, W, H);
+        for (const { image, rect, alpha } of layers) {
+          if (!image) continue;
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(image, ...rect);
+        }
+        ctx.globalAlpha = 1;
+        drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
+      } finally {
+        if (!stale) continueRender(handle);
       }
-      ctx.globalAlpha = 1;
-      drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
     };
+    let id = requestAnimationFrame(() => (id = requestAnimationFrame(paint)));
     return () => { stale = true; cancelAnimationFrame(id); continueRender(handle); };
   }, [frame, W, H, cols, rows, bg, colors, texts]);
 
   return (
     <AbsoluteFill showInTimeline={false} style={{ background: `rgb(${bg.join(",")})` }}>
       <AbsoluteFill ref={scene} showInTimeline={false}>{children}</AbsoluteFill>
-      <canvas ref={out} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: hasCanvas ? "block" : "none" }} />
+      <canvas ref={out} width={W} height={H} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: hasSources ? "block" : "none" }} />
     </AbsoluteFill>
   );
 };

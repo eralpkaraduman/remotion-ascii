@@ -79,7 +79,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: npx playwright install --with-deps firefox webkit
+      - run: pnpm exec playwright install --with-deps firefox webkit
       - run: pnpm run preview-check
 
   # Renders a probe that shows its frame number and fails if any cast frame shows another frame.
