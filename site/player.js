@@ -110,7 +110,7 @@
     const bar = el("div", { className: "cast-bar" }, videoBtn, termBtn, cmdBtn, note);
     const playCmd = `asciinema play --loop ${castHref}`;
     const copyBtn = el("button", { type: "button", textContent: "Copy" });
-    const dlLink = el("a", { href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
+    const dlLink = el("a", { className: "cast-dl", href: castHref, download: "", textContent: `Download ${castHref.split("/").pop()}` });
     const cmdPanel = el("div", { className: "cast-cmd-panel" }, el("pre", { className: "cast-cmd" }, el("code", { textContent: playCmd }), copyBtn), dlLink);
 
     const setMode = (next) => {
