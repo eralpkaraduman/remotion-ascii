@@ -73,7 +73,7 @@ The Studio preview converts and draws on the GPU (WebGL2). Renders convert on th
 
 In a current Chrome (tested with 159), remotion-ascii captures the scene with HTML-in-canvas, so any HTML works. CLI renders always use Chrome.
 
-Safari and Firefox preview the scene's `<canvas>` and `<svg>` elements as ASCII, including `@remotion/shapes`. Other HTML is not converted. Keep gradients and styles inside the `<svg>` that uses them. CSS classes and wrapper rotations are not carried over. Wrapper opacity applies to each source separately, so overlapping sources may look different. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas or SVG shows unchanged.
+Safari and Firefox preview the scene's `<canvas>` and `<svg>` elements as ASCII, including `@remotion/shapes`. Other HTML is not converted. Keep gradients and styles inside the `<svg>` that uses them. CSS classes and wrapper rotations are not carried over. WebGL scenes need to keep their image for this, for example `<ThreeCanvas gl={{ preserveDrawingBuffer: true }}>`. A scene without a canvas or SVG shows unchanged.
 
 ## Export options
 

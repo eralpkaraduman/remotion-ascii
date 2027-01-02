@@ -22,7 +22,8 @@ const areas = () => {
   const glyphs = whitePixels.some((v, i) => i % 4 === 0 && v === 0) && whitePixels.some((v, i) => i % 4 === 0 && v > 200);
   const result = {
     red: mean(0, 0, 160, 96), gap: mean(160, 0, 40, 96), cyan: mean(200, 0, 40, 96),
-    green: mean(240, 0, 40, 96), faded: mean(0, 96, 160, 96), white: mean(160, 96, 120, 96), glyphs,
+    green: mean(240, 0, 40, 96), faded: mean(0, 96, 80, 96), white: mean(160, 96, 120, 96), glyphs,
+    overlap: mean(90, 106, 60, 76),
   };
   return result.cyan[1] || result.white[0] ? result : null;
 };
@@ -61,10 +62,11 @@ const check = async (browser, url) => {
   });
   await page.goto(url);
   const got = await page.waitForFunction(areas, null, { timeout: 30000 }).then((h) => h.jsonValue());
-  const { red, gap, cyan, green, faded, white, glyphs } = got;
+  const { red, gap, cyan, green, faded, white, glyphs, overlap } = got;
   const staticOk = red[0] > 5 && red[1] < 2 && red[2] < 2 && gap.every((v) => v < 2) &&
     cyan[0] < 2 && cyan[1] > 20 && cyan[2] > 20 && green[0] < 2 && green[1] > 20 && green[2] < 2 &&
-    faded[0] > 0 && faded[0] < white[0] * 0.7 && glyphs;
+    faded[0] > 0 && faded[0] < white[0] * 0.7 && glyphs &&
+    overlap[0] < 2 && overlap[1] > 5 && overlap[2] < 2;
   // Use Studio's muted clock. Headless Firefox may have no audio device to drive its audio clock.
   await page.getByRole("button", { name: "Mute video", exact: true }).click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
