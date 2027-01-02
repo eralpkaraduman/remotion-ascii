@@ -93,7 +93,7 @@ if (video) {
   };
   // One still first: a composition that writes no cast frames fails now, not after the whole video.
   const still = join(mkdtempSync(join(tmpdir(), "ascii-")), "first.png");
-  render("still", still, "--frame", 0);
+  render("still", still);
   if (!castLines()[0]?.startsWith('{"version"')) {
     console.error(`"${id}" writes no cast frames. ${HOW}`);
     process.exit(1);
