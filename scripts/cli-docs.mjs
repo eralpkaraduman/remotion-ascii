@@ -12,7 +12,7 @@ const sliceBetween = (text, start, end) => {
   return text.slice(a.index + a[0].length, b).trim();
 };
 const sections = {
-  intro: sliceBetween(readme, /!\[[^\]]*\]\([^)]+\)\n+/, "\n## Install"),
+  intro: sliceBetween(readme, /^Documentation \(API and CLI\):.*\n+/m, "\n## Install"),
   "install-use": sliceBetween(readme, /(?=\n## Install\n)/, "\n## Studio preview"),
 };
 
