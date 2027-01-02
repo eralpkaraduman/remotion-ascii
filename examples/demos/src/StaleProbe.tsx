@@ -51,6 +51,12 @@ const Svg: React.FC<{ fill: string; children?: React.ReactNode }> = ({ fill, chi
     {children}
   </svg>
 );
+const paintCanvas = (color: string) => (el: HTMLCanvasElement | null) => {
+  if (!el) return;
+  const ctx = el.getContext("2d")!;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, el.width, el.height);
+};
 const Layers: React.FC = () => {
   const marker = Math.floor(useCurrentFrame() / 6) % 2 === 0 ? "cyan" : "yellow";
   return (
@@ -58,16 +64,17 @@ const Layers: React.FC = () => {
       <Svg fill="url(#red)">
         <defs><linearGradient id="red"><stop offset="0" stopColor="rgb(255,0,0)" /><stop offset="1" stopColor="rgb(230,0,0)" /></linearGradient></defs>
       </Svg>
-      <canvas width={80} height={96} style={{ position: "absolute", left: 200, top: 0 }} ref={(el) => {
-        if (!el) return;
-        const ctx = el.getContext("2d")!;
-        ctx.fillStyle = marker;
-        ctx.fillRect(0, 0, el.width, el.height);
-      }} />
+      <canvas width={80} height={96} style={{ position: "absolute", left: 200, top: 0 }} ref={paintCanvas(marker)} />
       <svg style={{ position: "absolute", left: 240, top: 0, width: "25%", height: 96, fill: "lime" }}>
         <rect width={80} height={96} />
       </svg>
-      <div style={{ position: "absolute", left: 0, top: 96, opacity: 0.35 }}><Svg fill="white" /></div>
+      <div style={{ position: "absolute", left: 0, top: 96, opacity: 0.35 }}>
+        <Svg fill="white" />
+        <canvas width={80} height={96} style={{ position: "absolute", left: 80 }} ref={paintCanvas("red")} />
+        <div style={{ position: "absolute", left: 80, top: 0 }}>
+          <svg width={80} height={96}><rect width={80} height={96} fill="lime" /></svg>
+        </div>
+      </div>
       <div style={{ position: "absolute", left: 160, top: 96 }}>
         <Svg fill="white"><rect x={120} width={40} height={96} fill={marker} /></Svg>
       </div>

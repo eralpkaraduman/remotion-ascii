@@ -483,6 +483,42 @@ const svgImage = async (el: SVGSVGElement, width: number, height: number) => {
   return img;
 };
 
+type PreviewSource = { image: HTMLCanvasElement | HTMLImageElement | null; rect: readonly [number, number, number, number]; alpha: number };
+type PreviewGroup = { children: PreviewLayer[]; alpha: number };
+type PreviewLayer = PreviewSource | PreviewGroup;
+
+// A wrapper fades its composited children, not each child independently. Reuse one transparent buffer per depth.
+const drawPreview = (ctx: CanvasRenderingContext2D, layers: PreviewLayer[], buffers: CanvasRenderingContext2D[]) => {
+  const draw = (target: CanvasRenderingContext2D, layer: PreviewLayer, opacity: number, depth: number) => {
+    const alpha = opacity * layer.alpha;
+    if (!alpha) return;
+    if ("image" in layer) {
+      if (!layer.image) return;
+      target.globalAlpha = alpha;
+      target.drawImage(layer.image, ...layer.rect);
+      return;
+    }
+    if (!layer.children.length) return;
+    if (layer.children.length === 1) {
+      draw(target, layer.children[0], alpha, depth);
+      return;
+    }
+    if (!buffers[depth]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = ctx.canvas.width;
+      canvas.height = ctx.canvas.height;
+      buffers[depth] = canvas.getContext("2d")!;
+    }
+    const buffer = buffers[depth];
+    buffer.reset();
+    for (const child of layer.children) draw(buffer, child, 1, depth + 1);
+    target.globalAlpha = alpha;
+    target.drawImage(buffer.canvas, 0, 0);
+  };
+  for (const layer of layers) draw(ctx, layer, 1, 0);
+  ctx.globalAlpha = 1;
+};
+
 // Preview in browsers without HTML-in-canvas: convert the pixels of the scene's own canvases and SVGs.
 const CanvasAscii: React.FC<Props> = ({ children }) => {
   const texts = useContext(Texts)!;
@@ -500,6 +536,7 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
     let requested = false;
     let handle: number | null = null;
     let id = 0;
+    const buffers: CanvasRenderingContext2D[] = [];
     const paint = async () => {
       const root = scene.current;
       if (!root || !out.current) return;
@@ -513,38 +550,49 @@ const CanvasAscii: React.FC<Props> = ({ children }) => {
       const k = W / box.width;
       const hasSvg = sources.some((el) => el instanceof SVGSVGElement);
       const pending: Promise<void>[] = [];
-      const layers = sources.map((el) => {
+      const tree: PreviewGroup = { alpha: 1, children: [] };
+      const groups = new Map<Element, PreviewGroup>([[root, tree]]);
+      const groupFor = (el: Element): PreviewGroup => {
+        const seen = groups.get(el);
+        if (seen) return seen;
+        const parent = groupFor(el.parentElement!);
+        const alpha = Number(getComputedStyle(el).opacity);
+        const group: PreviewGroup = alpha === 1 || parent.alpha === 0 ? parent : { alpha, children: [] };
+        if (group !== parent) parent.children.push(group);
+        groups.set(el, group);
+        return group;
+      };
+      for (const el of sources) {
         const r = el.getBoundingClientRect();
-        let alpha = 1;
-        for (let n: Element | null = el; n && n !== root; n = n.parentElement) alpha *= +getComputedStyle(n).opacity;
+        const alpha = Number(getComputedStyle(el).opacity);
+        if (!r.width || !r.height || !alpha) continue;
+        const group = groupFor(el.parentElement!);
+        if (!group.alpha) continue;
         const rect = [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k] as const;
-        const layer = { image: null as HTMLCanvasElement | HTMLImageElement | null, rect, alpha };
-        if (!rect[2] || !rect[3] || !alpha) return layer;
+        const layer: PreviewSource = { image: null, rect, alpha };
+        group.children.push(layer);
         if (el instanceof SVGSVGElement) {
           pending.push(svgImage(el, rect[2], rect[3]).then((image) => { layer.image = image; }, () => {}));
-          return layer;
+        } else if (el.width && el.height) {
+          if (!hasSvg) {
+            layer.image = el;
+            continue;
+          }
+          // Copy live canvases before awaiting SVGs. They may repaint or lose a WebGL buffer during decoding.
+          const image = document.createElement("canvas");
+          image.width = el.width;
+          image.height = el.height;
+          image.getContext("2d")!.drawImage(el, 0, 0);
+          layer.image = image;
         }
-        if (!hasSvg) return { ...layer, image: el };
-        if (!el.width || !el.height) return layer;
-        // Copy live canvases before awaiting SVGs. They may repaint or lose a WebGL buffer during decoding.
-        const image = document.createElement("canvas");
-        image.width = el.width;
-        image.height = el.height;
-        image.getContext("2d")!.drawImage(el, 0, 0);
-        return { image, rect, alpha };
-      });
+      }
       if (pending.length) await Promise.all(pending);
       if (disposed || !out.current) return;
       const ctx = out.current.getContext("2d", { willReadFrequently: true })!;
       ctx.reset();
       ctx.fillStyle = `rgb(${bg.join(",")})`;
       ctx.fillRect(0, 0, W, H);
-      for (const { image, rect, alpha } of layers) {
-        if (!image) continue;
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(image, ...rect);
-      }
-      ctx.globalAlpha = 1;
+      drawPreview(ctx, tree.children, buffers);
       drawGlyphs(ctx, convert(ctx.getImageData(0, 0, W, H).data, W, H, cols, rows, undefined, { bg, colors }), W, H, cols, rows, bg);
     };
     const release = () => {
